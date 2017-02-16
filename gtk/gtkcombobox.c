@@ -387,9 +387,6 @@ static void     gtk_combo_box_update_title         (GtkComboBox      *combo_box)
 static void     gtk_combo_box_menu_destroy         (GtkComboBox      *combo_box);
 
 
-static gboolean gtk_combo_box_menu_button_press    (GtkWidget        *widget,
-                                                    GdkEventButton   *event,
-                                                    gpointer          user_data);
 static void     gtk_combo_box_menu_activate        (GtkWidget        *menu,
                                                     const gchar      *path,
                                                     GtkComboBox      *combo_box);
@@ -2745,9 +2742,6 @@ gtk_combo_box_menu_setup (GtkComboBox *combo_box)
   GtkComboBoxPrivate *priv = combo_box->priv;
   GtkWidget *menu;
 
-  g_signal_connect (priv->button, "button-press-event",
-                    G_CALLBACK (gtk_combo_box_menu_button_press),
-                    combo_box);
   g_signal_connect (priv->button, "state-flags-changed",
                     G_CALLBACK (gtk_combo_box_button_state_flags_changed),
                     combo_box);
@@ -2784,9 +2778,6 @@ gtk_combo_box_menu_destroy (GtkComboBox *combo_box)
   GtkComboBoxPrivate *priv = combo_box->priv;
 
   g_signal_handlers_disconnect_by_func (priv->button,
-                                        gtk_combo_box_menu_button_press,
-                                        combo_box);
-  g_signal_handlers_disconnect_by_func (priv->button,
                                         gtk_combo_box_button_state_flags_changed,
                                         combo_box);
   g_signal_handlers_disconnect_by_data (priv->popup_widget, combo_box);
@@ -2795,29 +2786,6 @@ gtk_combo_box_menu_destroy (GtkComboBox *combo_box)
 }
 
 /* callbacks */
-static gboolean
-gtk_combo_box_menu_button_press (GtkWidget      *widget,
-                                 GdkEventButton *event,
-                                 gpointer        user_data)
-{
-  GtkComboBox *combo_box = GTK_COMBO_BOX (user_data);
-  GtkComboBoxPrivate *priv = combo_box->priv;
-
-  if (GTK_IS_MENU (priv->popup_widget) &&
-      event->type == GDK_BUTTON_PRESS && event->button == GDK_BUTTON_PRIMARY)
-    {
-      if (gtk_widget_get_focus_on_click (GTK_WIDGET (combo_box)) &&
-          !gtk_widget_has_focus (priv->button))
-        gtk_widget_grab_focus (priv->button);
-
-      gtk_combo_box_menu_popup (combo_box, (const GdkEvent *) event);
-
-      return TRUE;
-    }
-
-  return FALSE;
-}
-
 static void
 gtk_combo_box_menu_activate (GtkWidget   *menu,
                              const gchar *path,
