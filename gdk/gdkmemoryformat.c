@@ -29,6 +29,24 @@
 
 #include "gsk/gl/fp16private.h"
 
+#ifndef VK_FORMAT_Z6G10_Z6B10_Z6R10_3PLANE_420_UNORM_3PACK16_EXT
+#define VK_FORMAT_Z6G10_Z6B10_Z6R10_3PLANE_420_UNORM_3PACK16_EXT 1000625004
+#endif
+#ifndef VK_FORMAT_Z6G10_Z6B10_Z6R10_3PLANE_422_UNORM_3PACK16_EXT
+#define VK_FORMAT_Z6G10_Z6B10_Z6R10_3PLANE_422_UNORM_3PACK16_EXT 1000625005
+#endif
+#ifndef VK_FORMAT_Z6G10_Z6B10_Z6R10_3PLANE_444_UNORM_3PACK16_EXT
+#define VK_FORMAT_Z6G10_Z6B10_Z6R10_3PLANE_444_UNORM_3PACK16_EXT 1000625006
+#endif
+#ifndef VK_FORMAT_Z4G12_Z4B12_Z4R12_3PLANE_420_UNORM_3PACK16_EXT
+#define VK_FORMAT_Z4G12_Z4B12_Z4R12_3PLANE_420_UNORM_3PACK16_EXT 1000625007
+#endif
+#ifndef VK_FORMAT_Z4G12_Z4B12_Z4R12_3PLANE_422_UNORM_3PACK16_EXT
+#define VK_FORMAT_Z4G12_Z4B12_Z4R12_3PLANE_422_UNORM_3PACK16_EXT 1000625008
+#endif
+#ifndef VK_FORMAT_Z4G12_Z4B12_Z4R12_3PLANE_444_UNORM_3PACK16_EXT
+#define VK_FORMAT_Z4G12_Z4B12_Z4R12_3PLANE_444_UNORM_3PACK16_EXT 1000625009
+#endif
 
 /* Don't report quick (< 0.5 msec) runs */
 #define MIN_MARK_DURATION 500000
@@ -5194,9 +5212,9 @@ static const GdkMemoryFormatDescription memory_formats[] = {
     },
 #ifdef GDK_RENDERING_VULKAN
     .vulkan = {
-        .vk_format = VK_FORMAT_UNDEFINED,
+        .vk_format = VK_FORMAT_Z6G10_Z6B10_Z6R10_3PLANE_420_UNORM_3PACK16_EXT,
         .vk_srgb_format = VK_FORMAT_UNDEFINED,
-        .ycbcr_swizzle = -1,
+        .ycbcr_swizzle = GDK_SWIZZLE_IDENTITY,
     },
 #endif
     .win32 = {
@@ -5288,9 +5306,9 @@ static const GdkMemoryFormatDescription memory_formats[] = {
     },
 #ifdef GDK_RENDERING_VULKAN
     .vulkan = {
-        .vk_format = VK_FORMAT_UNDEFINED,
+        .vk_format = VK_FORMAT_Z6G10_Z6B10_Z6R10_3PLANE_422_UNORM_3PACK16_EXT,
         .vk_srgb_format = VK_FORMAT_UNDEFINED,
-        .ycbcr_swizzle = -1,
+        .ycbcr_swizzle = GDK_SWIZZLE_IDENTITY,
     },
 #endif
     .win32 = {
@@ -5382,9 +5400,9 @@ static const GdkMemoryFormatDescription memory_formats[] = {
     },
 #ifdef GDK_RENDERING_VULKAN
     .vulkan = {
-        .vk_format = VK_FORMAT_UNDEFINED,
+        .vk_format = VK_FORMAT_Z6G10_Z6B10_Z6R10_3PLANE_444_UNORM_3PACK16_EXT,
         .vk_srgb_format = VK_FORMAT_UNDEFINED,
-        .ycbcr_swizzle = -1,
+        .ycbcr_swizzle = GDK_SWIZZLE_IDENTITY,
     },
 #endif
     .win32 = {
@@ -5476,9 +5494,9 @@ static const GdkMemoryFormatDescription memory_formats[] = {
     },
 #ifdef GDK_RENDERING_VULKAN
     .vulkan = {
-        .vk_format = VK_FORMAT_UNDEFINED,
+        .vk_format = VK_FORMAT_Z4G12_Z4B12_Z4R12_3PLANE_420_UNORM_3PACK16_EXT,
         .vk_srgb_format = VK_FORMAT_UNDEFINED,
-        .ycbcr_swizzle = -1,
+        .ycbcr_swizzle = GDK_SWIZZLE_IDENTITY,
     },
 #endif
     .win32 = {
@@ -5570,9 +5588,9 @@ static const GdkMemoryFormatDescription memory_formats[] = {
     },
 #ifdef GDK_RENDERING_VULKAN
     .vulkan = {
-        .vk_format = VK_FORMAT_UNDEFINED,
+        .vk_format = VK_FORMAT_Z4G12_Z4B12_Z4R12_3PLANE_422_UNORM_3PACK16_EXT,
         .vk_srgb_format = VK_FORMAT_UNDEFINED,
-        .ycbcr_swizzle = -1,
+        .ycbcr_swizzle = GDK_SWIZZLE_IDENTITY,
     },
 #endif
     .win32 = {
@@ -5664,9 +5682,9 @@ static const GdkMemoryFormatDescription memory_formats[] = {
     },
 #ifdef GDK_RENDERING_VULKAN
     .vulkan = {
-        .vk_format = VK_FORMAT_UNDEFINED,
+        .vk_format = VK_FORMAT_Z4G12_Z4B12_Z4R12_3PLANE_444_UNORM_3PACK16_EXT,
         .vk_srgb_format = VK_FORMAT_UNDEFINED,
-        .ycbcr_swizzle = -1,
+        .ycbcr_swizzle = GDK_SWIZZLE_IDENTITY,
     },
 #endif
     .win32 = {
