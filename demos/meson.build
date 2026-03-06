@@ -17,3 +17,4 @@ subdir('print-editor')
 if cc.get_id() != 'msvc'
   subdir('icon-editor')
 endif
+subdir('custom-surface')

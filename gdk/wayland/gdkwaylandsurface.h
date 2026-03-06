@@ -47,4 +47,3 @@ GDK_AVAILABLE_IN_4_18
 void                     gdk_wayland_surface_force_next_commit    (GdkSurface *surface);
 
 G_END_DECLS
-
