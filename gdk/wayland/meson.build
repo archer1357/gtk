@@ -3,6 +3,7 @@ gdk_wayland_sources = files([
   'gdkcairocontext-wayland.c',
   'gdkclipboard-wayland.c',
   'gdkcursor-wayland.c',
+  'gdkcustomsurface-wayland.c',
   'gdkdevice-wayland.c',
   'gdkdevicepad-wayland.c',
   'gdkdisplay-wayland.c',
@@ -29,6 +30,7 @@ gdk_wayland_sources = files([
 ])
 
 gdk_wayland_public_headers = files([
+  'gdkwaylandcustomsurface.h',
   'gdkwaylanddevice.h',
   'gdkwaylanddisplay.h',
   'gdkwaylandglcontext.h',
