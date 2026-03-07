@@ -310,7 +310,7 @@ void gdk_surface_get_geometry (GdkSurface *surface,
 void                    gdk_surface_set_frame_clock             (GdkSurface             *surface,
                                                                  GdkFrameClock          *clock);
 gboolean                gdk_surface_get_gl_is_srgb              (GdkSurface             *self);
-
+GDK_AVAILABLE_IN_ALL
 void                    gdk_surface_set_widget                  (GdkSurface             *self,
                                                                  gpointer                widget);
 gpointer                gdk_surface_get_widget                  (GdkSurface             *self);

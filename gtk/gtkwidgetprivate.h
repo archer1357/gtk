@@ -221,18 +221,23 @@ struct _GtkWidgetClassPrivate
 
 void          gtk_widget_root               (GtkWidget *widget);
 void          gtk_widget_unroot             (GtkWidget *widget);
+GDK_AVAILABLE_IN_ALL
 GtkCssNode *  gtk_widget_get_css_node       (GtkWidget *widget);
+GDK_AVAILABLE_IN_ALL
 void         _gtk_widget_set_visible_flag   (GtkWidget *widget,
                                              gboolean   visible);
+GDK_AVAILABLE_IN_ALL
 gboolean     _gtk_widget_get_alloc_needed   (GtkWidget *widget);
 gboolean     gtk_widget_needs_allocate      (GtkWidget *widget);
+GDK_AVAILABLE_IN_ALL
 void         gtk_widget_clear_resize_queued (GtkWidget *widget);
+GDK_AVAILABLE_IN_ALL
 void         gtk_widget_ensure_allocate     (GtkWidget *widget);
 void          _gtk_widget_scale_changed     (GtkWidget *widget);
 void         gtk_widget_monitor_changed     (GtkWidget *widget);
 
 GdkSurface * gtk_widget_get_surface         (GtkWidget *widget);
-
+GDK_AVAILABLE_IN_ALL
 void         gtk_widget_render              (GtkWidget            *widget,
                                              GdkSurface           *surface,
                                              const cairo_region_t *region);

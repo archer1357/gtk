@@ -149,6 +149,7 @@ void                    gtk_css_node_invalidate_frame_clock
                                                          gboolean               just_timestamp);
 void                    gtk_css_node_invalidate         (GtkCssNode            *cssnode,
                                                          GtkCssChange           change);
+GDK_AVAILABLE_IN_ALL
 void                    gtk_css_node_validate           (GtkCssNode            *cssnode);
 
 GtkStyleProvider *      gtk_css_node_get_style_provider (GtkCssNode            *cssnode) G_GNUC_PURE;
@@ -168,4 +169,3 @@ void                    gtk_css_node_print              (GtkCssNode           *c
 GListModel *            gtk_css_node_observe_children   (GtkCssNode                *cssnode);
 
 G_END_DECLS
-

@@ -53,7 +53,7 @@ struct _GskRendererClass
                                                                  GskRenderNode          *root,
                                                                  const cairo_region_t   *invalid);
 };
-
+GDK_AVAILABLE_IN_ALL
 GskRenderer *           gsk_renderer_new_for_surface_full       (GdkSurface             *surface,
                                                                  gboolean                attach);
 
@@ -62,4 +62,3 @@ void                    gsk_renderer_set_debug_flags            (GskRenderer    
                                                                  GskDebugFlags   flags);
 
 G_END_DECLS
-
