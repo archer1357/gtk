@@ -36,6 +36,6 @@
 #include <gdk/wayland/gdkwaylandseat.h>
 #include <gdk/wayland/gdkwaylandsurface.h>
 #include <gdk/wayland/gdkwaylandtoplevel.h>
+#include <gdk/wayland/gdkwaylandcustomsurface.h>
 
 #undef __GDKWAYLAND_H_INSIDE__
-
