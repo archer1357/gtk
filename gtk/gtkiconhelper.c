@@ -490,10 +490,15 @@ ensure_surface_for_gicon (GtkIconHelper    *self,
                                                         scale,
                                                         flags | GTK_ICON_LOOKUP_USE_BUILTIN | GTK_ICON_LOOKUP_GENERIC_FALLBACK,
                                                         &error);
-      /* We include this image as resource, so we always have it available or
-       * the icontheme code is broken */
-      g_assert_no_error (error);
-      g_assert (destination);
+      if (destination == NULL)
+        {
+          g_warning ("Failed to load fallback icon image-missing: %s",
+                     error ? error->message : "unknown error");
+          g_clear_error (&error);
+          return NULL;
+        }
+
+      g_clear_error (&error);
       symbolic = FALSE;
     }
 
