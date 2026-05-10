@@ -84,7 +84,6 @@ gdk_android_events_int_hash (guint32 num)
 #define GDK_ANDROID_EVENTS_COMPARE_MASK(val, mask) \
   (((val) & (mask)) == (mask))
 
-#define GDK_ANDROID_TOUCH_EVENT_TYPE_MASK (3) // least significant 2 bits
 static GdkEventType
 gdk_android_events_touch_action_to_gdk (const AInputEvent *event, size_t pointer_index)
 {
@@ -107,8 +106,7 @@ gdk_android_events_touch_action_to_gdk (const AInputEvent *event, size_t pointer
         }
     }
 
-  jint event_type = masked_action & GDK_ANDROID_TOUCH_EVENT_TYPE_MASK;
-  switch (event_type)
+  switch (masked_action)
     {
     case AMOTION_EVENT_ACTION_DOWN:
       return GDK_TOUCH_BEGIN;
@@ -119,7 +117,7 @@ gdk_android_events_touch_action_to_gdk (const AInputEvent *event, size_t pointer
     case AMOTION_EVENT_ACTION_CANCEL:
       return GDK_TOUCH_CANCEL;
     default:
-      __builtin_unreachable ();
+      return GDK_EVENT_LAST;
     }
 }
 
@@ -187,6 +185,8 @@ gdk_android_events_handle_motion_event (GdkAndroidSurface *surface,
       for (size_t i = 0; i < pointers; i++)
         {
           GdkEventType ev_type = gdk_android_events_touch_action_to_gdk (event, i);
+          if (ev_type == GDK_EVENT_LAST)
+            continue;
 
           guint sequence = base_sequence ^ gdk_android_events_int_hash(AMotionEvent_getPointerId (event, i));
           gfloat x = AMotionEvent_getX (event, i) / surface->cfg.scale;
