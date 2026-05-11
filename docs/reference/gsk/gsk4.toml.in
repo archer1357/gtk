@@ -84,5 +84,4 @@ urlmap_file = "urlmap.js"
 name = "INCLUDE_WARNING"
 hidden = true
 
-[compress]
-enabled = true
+@compress_section@

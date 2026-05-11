@@ -357,5 +357,4 @@ name = "StyleProvider"
 [check]
 ignore_deprecated = true
 
-[compress]
-enabled = true
+@compress_section@

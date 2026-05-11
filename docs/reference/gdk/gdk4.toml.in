@@ -122,5 +122,4 @@ hidden = true
 pattern = "KEY_*"
 check_ignore = true
 
-[compress]
-enabled = true
+@compress_section@
