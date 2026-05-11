@@ -83,3 +83,6 @@ urlmap_file = "urlmap.js"
 [[object]]
 name = "INCLUDE_WARNING"
 hidden = true
+
+[compress]
+enabled = true
