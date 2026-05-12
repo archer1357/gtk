@@ -1,8 +1,8 @@
 [wrap-git]
 directory = gi-docgen
-url = https://gitlab.gnome.org/GNOME/gi-docgen.git
-push-url = ssh://git@ssh.gitlab.gnome.org:GNOME/gi-docgen.git
-revision = main
+url = https://gitlab.gnome.org/balooii/gi-docgen.git
+push-url = ssh://git@ssh.gitlab.gnome.org:balooii/gi-docgen.git
+revision = wip/balooii/add_option_to_compress_files
 depth = 1
 
 [provide]
