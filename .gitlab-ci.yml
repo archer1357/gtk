@@ -738,7 +738,7 @@ reference:
     - meson setup
             ${COMMON_MESON_FLAGS}
             --buildtype=release
-            --force-fallback-for=gdk-pixbuf,pango
+            --force-fallback-for=gdk-pixbuf,pango,gi-docgen
             -Dintrospection=enabled
             -Ddocumentation=true
             -Dcompress-docs=true
