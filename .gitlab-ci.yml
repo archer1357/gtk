@@ -735,9 +735,7 @@ reference:
   needs: ['container:fedora']
   script:
     - export PATH="$HOME/.local/bin:$PATH"
-    - which gi-docgen
     - pip install --user git+https://gitlab.gnome.org/balooii/gi-docgen.git@wip/balooii/add_option_to_compress_files
-    - which gi-docgen
     - meson setup
             ${COMMON_MESON_FLAGS}
             --buildtype=release
