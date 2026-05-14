@@ -302,6 +302,8 @@ gboolean _gdk_win32_surface_fill_min_max_info    (GdkSurface  *surface,
                                                   MINMAXINFO *mmi);
 
 gboolean _gdk_win32_surface_lacks_wm_decorations (GdkSurface *surface);
+void      gdk_win32_surface_set_wm_dark          (GdkSurface *surface,
+                                                  gboolean    enable);
 
 void gdk_win32_surface_show (GdkSurface *surface,
                              gboolean    already_mapped);

@@ -56,6 +56,10 @@
 #include <dwmapi.h>
 #include <math.h>
 
+#ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
+#define DWMWA_USE_IMMERSIVE_DARK_MODE 20
+#endif
+
 /* forward declarations */
 static void gdk_surface_win32_finalize (GObject *object);
 
@@ -1578,6 +1582,24 @@ _gdk_win32_surface_lacks_wm_decorations (GdkSurface *surface)
                              surface, GDK_SURFACE_HWND (surface), style));
 
   return !has_any_decorations;
+}
+
+void
+gdk_win32_surface_set_wm_dark (GdkSurface *surface,
+                               gboolean    enable)
+{
+  BOOL value = !!enable;
+
+  g_return_if_fail (GDK_IS_WIN32_SURFACE (surface));
+  g_return_if_fail (GDK_IS_TOPLEVEL (surface));
+
+  if (GDK_SURFACE_DESTROYED (surface))
+    return;
+
+  DwmSetWindowAttribute(GDK_SURFACE_HWND (surface),
+                        DWMWA_USE_IMMERSIVE_DARK_MODE,
+                        &value,
+                        sizeof(value));
 }
 
 void
