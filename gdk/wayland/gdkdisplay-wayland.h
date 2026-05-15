@@ -41,7 +41,9 @@
 #include <gdk/wayland/xdg-activation-v1-client-protocol.h>
 #endif
 #include <gdk/wayland/cursor-shape-v1-client-protocol.h>
+#ifdef HAVE_WP_POINTER_WARP
 #include <gdk/wayland/pointer-warp-v1-client-protocol.h>
+#endif
 
 #include <glib.h>
 #include <gdk/gdkkeys.h>
@@ -111,7 +113,9 @@ struct _GdkWaylandDisplay
   struct xdg_activation_v1 *xdg_activation;
 #endif
   struct wp_cursor_shape_manager_v1 *cursor_shape;
+#ifdef HAVE_WP_POINTER_WARP
   struct wp_pointer_warp_v1 *pointer_warp;
+#endif
 
   GList *async_roundtrips;
 

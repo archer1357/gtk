@@ -653,6 +653,7 @@ gdk_wayland_device_warp (GdkDevice *device,
                          gdouble    x,
                          gdouble    y)
 {
+#ifdef HAVE_WP_POINTER_WARP
   GdkWaylandSeat *seat;
   GdkWaylandDisplay *display;
   struct wl_surface *surface;
@@ -671,6 +672,7 @@ gdk_wayland_device_warp (GdkDevice *device,
                                    wl_fixed_from_double (x),
                                    wl_fixed_from_double (y),
                                    seat->pointer_info.enter_serial);
+#endif
 }
 
 static void

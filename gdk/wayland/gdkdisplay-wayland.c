@@ -559,12 +559,14 @@ gdk_registry_handle_global (void               *data,
         wl_registry_bind (display_wayland->wl_registry, id,
                           &wp_cursor_shape_manager_v1_interface, 1);
     }
+#ifdef HAVE_WP_POINTER_WARP
   else if (strcmp (interface, "wp_pointer_warp_v1") == 0)
     {
       display_wayland->pointer_warp =
         wl_registry_bind (display_wayland->wl_registry, id,
                           &wp_pointer_warp_v1_interface, 1);
     }
+#endif
 
   g_hash_table_insert (display_wayland->known_globals,
                        GUINT_TO_POINTER (id), g_strdup (interface));
