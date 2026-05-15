@@ -60,6 +60,7 @@ proto_sources = [
   ['xdg-output', 'unstable', 'v1', ],
   ['primary-selection', 'unstable', 'v1', ],
   ['cursor-shape-v1', 'private', ],
+  ['pointer-warp', 'staging', 'v1', ],
 ]
 if wlprotocolsdep.version().version_compare('>=1.21')
   proto_sources += [['xdg-activation', 'staging', 'v1', ]]
