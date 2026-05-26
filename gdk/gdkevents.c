@@ -1781,24 +1781,6 @@ gdk_key_event_is_modifier (GdkEvent *event)
   return self->key_is_modifier;
 }
 
-static gboolean
-keyval_in_group (GdkKeymap *keymap,
-                 guint      keyval,
-                 int        group)
-{
-  GdkKeymapKey *keys;
-  guint n_keys;
-
-  gdk_keymap_get_cached_entries_for_keyval (keymap, keyval, &keys, &n_keys);
-  for (int i = 0; i < n_keys; i++)
-    {
-      if (keys[i].group == group)
-        return TRUE;
-    }
-
-  return FALSE;
-}
-
 /**
  * gdk_key_event_matches:
  * @event: (type GdkKeyEvent): a key `GdkEvent`
@@ -1826,8 +1808,6 @@ gdk_key_event_matches (GdkEvent        *event,
   guint keycode;
   GdkModifierType state;
   guint ev_keyval;
-  int layout;
-  int level;
   GdkModifierType ignored_modifiers;
   GdkModifierType shift_group_mask;
   gboolean group_mod_is_accel_mod = FALSE;
@@ -1845,8 +1825,6 @@ gdk_key_event_matches (GdkEvent        *event,
   keycode = self->keycode;
   state = self->state & ~GDK_LOCK_MASK;
   ev_keyval = self->translated[1].keyval;
-  layout = self->translated[1].layout;
-  level = self->translated[1].level;
 
   /*
    * If a modifier is currently active (e.g. Shift is pressed) and was marked
@@ -1878,9 +1856,6 @@ gdk_key_event_matches (GdkEvent        *event,
   if ((modifiers & ~ignored_modifiers & mask) == (state & ~ignored_modifiers & mask))
     {
       /* modifier match */
-      GdkKeymapKey *keys;
-      guint n_keys;
-      int i;
       guint key;
 
       /* Shift gets consumed and applied for the event,
@@ -1903,16 +1878,54 @@ gdk_key_event_matches (GdkEvent        *event,
         }
 
       keymap = gdk_display_get_keymap (gdk_event_get_display (event));
-      gdk_keymap_get_cached_entries_for_keyval (keymap, keyval, &keys, &n_keys);
 
-      for (i = 0; i < n_keys; i++)
+      /* If the shortcut didn't match in the current layout or using the group-toggled
+       * translation, try matching against all other possible layouts for this physical key.
+       * However, only do this if the keyval doesn't exist ANYWHERE in the current layout.
+       * This prevents false positives (e.g., matching Ctrl+Q on AZERTY when the user
+       * presses the physical 'Q' key, which produces 'a' in AZERTY, because 'q' exists
+       * elsewhere on the AZERTY keyboard).
+       */
+      guint target_keyval = gdk_keyval_to_lower (keyval);
+      gboolean exists_in_current_layout = FALSE;
+      GdkKeymapKey *keys;
+      int n_keys;
+
+      /* 1. Prevent AZERTY Regressions: Check the entire active layout for the target keyval */
+      if (gdk_keymap_get_entries_for_keyval (keymap, target_keyval, &keys, &n_keys))
         {
-          if (keys[i].keycode == keycode &&
-              keys[i].level == level &&
-              /* Only match for group if it's an accel mod */
-              (keys[i].group == layout ||
-               (!group_mod_is_accel_mod && !keyval_in_group (keymap, keyval, layout))))
-            return GDK_KEY_MATCH_PARTIAL;
+          for (int i = 0; i < n_keys; i++)
+            {
+              if (keys[i].group == self->translated[1].layout)
+                {
+                  exists_in_current_layout = TRUE;
+                  break;
+                }
+            }
+          g_free (keys);
+        }
+
+      /* 2. Fix non-Latin (Russian/Hebrew) layouts: Fallback to other physical layouts */
+      if (!exists_in_current_layout)
+        {
+          GdkKeymapKey *keycode_keys;
+          guint *keycode_keyvals;
+          int n_entries;
+
+          if (gdk_keymap_get_entries_for_keycode (keymap, keycode, &keycode_keys, &keycode_keyvals, &n_entries))
+            {
+              for (int j = 0; j < n_entries; j++)
+                {
+                  if (gdk_keyval_to_lower (keycode_keyvals[j]) == target_keyval)
+                    {
+                      g_free (keycode_keys);
+                      g_free (keycode_keyvals);
+                      return GDK_KEY_MATCH_PARTIAL;
+                    }
+                }
+              g_free (keycode_keys);
+              g_free (keycode_keyvals);
+            }
         }
     }
 

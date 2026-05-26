@@ -74,6 +74,7 @@ foreach t : tests
 endforeach
 
 internal_tests = [
+  { 'name': 'key-event-matches', 'sources': ['mockdisplay.c'] },
   { 'name': 'colorstate-internal' },
   { 'name': 'dihedral' },
   { 'name': 'image' },
