@@ -54,6 +54,7 @@ struct _GdkDrag {
   GObject parent_instance;
 };
 
+guint    gdk_drag_is_drop_done        (GdkDrag        *drag);
 void     gdk_drag_update_cursor       (GdkDrag        *drag);
 void     gdk_drag_set_actions         (GdkDrag        *drag,
                                        GdkDragAction   actions);

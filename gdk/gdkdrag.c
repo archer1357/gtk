@@ -733,6 +733,16 @@ gdk_drag_drop_done (GdkDrag  *drag,
     GDK_DRAG_GET_CLASS (drag)->drop_done (drag, success);
 }
 
+guint
+gdk_drag_is_drop_done (GdkDrag *drag)
+{
+  GdkDragPrivate *priv = gdk_drag_get_instance_private (drag);
+
+  g_return_val_if_fail (GDK_IS_DRAG (drag), FALSE);
+
+  return priv->drop_done;
+}
+
 void
 gdk_drag_update_cursor (GdkDrag *drag)
 {

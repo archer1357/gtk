@@ -2129,6 +2129,8 @@ gdk_dnd_handle_key_event (GdkDrag  *drag,
               (drag_win32->dest_hwnd != INVALID_HANDLE_VALUE))
             {
               g_signal_emit_by_name (drag, "drop-performed");
+              if (!gdk_drag_is_drop_done (drag))
+                gdk_drag_cancel (drag, GDK_DRAG_CANCEL_ERROR);
             }
           else
             gdk_drag_cancel (drag, GDK_DRAG_CANCEL_NO_TARGET);
@@ -2213,6 +2215,8 @@ gdk_dnd_handle_button_event (GdkDrag  *drag,
   if ((gdk_drag_get_selected_action (drag) != 0))
     {
       g_signal_emit_by_name (drag, "drop-performed");
+      if (!gdk_drag_is_drop_done (drag))
+        gdk_drag_cancel (drag, GDK_DRAG_CANCEL_ERROR);
     }
   else
     gdk_drag_cancel (drag, GDK_DRAG_CANCEL_NO_TARGET);
