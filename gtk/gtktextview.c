@@ -134,7 +134,8 @@
  * `GtkTextView` has a main css node with name textview and style class .view,
  * and subnodes for each of the border windows, and the main text area,
  * with names border and text, respectively. The border nodes each get
- * one of the style classes .left, .right, .top or .bottom.
+ * one of the style classes .left, .right, .top or .bottom. The style class
+ * .entry may be used with textviews to make them look like multiline entries.
  *
  * A node representing the selection will appear below the text node.
  *
