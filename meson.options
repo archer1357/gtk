@@ -112,6 +112,11 @@ option('documentation',
        value: false,
        description : 'Build API reference and tools documentation')
 
+option('compress-docs',
+       type: 'boolean',
+       value: false,
+       description : 'Generate pre-compressed documentation files (requires gi-docgen >= 2026.2)')
+
 option('screenshots',
        type: 'boolean',
        value: false,
