@@ -739,8 +739,8 @@ theme_deps = []
 # For git checkouts, but not for tarballs...
 if not fs.exists('theme/Default/Default-light.css')
   # ... build the theme files
-  sassc = find_program('sassc', native: true)
-  sassc_opts = [ '-a', '-M', '-t', 'compact' ]
+  grass = find_program('grass', native: true)
+  grass_opts = [ '--style', 'expanded' ]
 
   subdir('theme/Default')
 
