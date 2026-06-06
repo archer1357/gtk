@@ -75,10 +75,11 @@ default:
 
 .container.fedora:
   variables:
-    BASE_TAG: '2026-04-04.0'
+    BASE_TAG: '2026-06-10.0'
     FDO_DISTRIBUTION_VERSION: 44
     FDO_DISTRIBUTION_TAG: "x86_64-${BASE_TAG}"
     FDO_DISTRIBUTION_PACKAGES:
+      cargo
       ccache
       clang
       clang-analyzer
@@ -113,7 +114,7 @@ default:
       python3-pip
       python3-pygments
       python3-typogrify
-      sassc
+      rust
       tinysparql-devel
       vulkan-validation-layers
       weston
