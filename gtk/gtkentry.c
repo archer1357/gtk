@@ -8824,6 +8824,8 @@ gtk_entry_get_icon_pixbuf (GtkEntry             *entry,
 
   _gtk_icon_helper_get_size (GTK_ICON_HELPER (icon_info->gadget), &width, &height);
   surface = gtk_icon_helper_load_surface (GTK_ICON_HELPER (icon_info->gadget), 1);
+  if (surface == NULL)
+    return NULL;
 
   pixbuf = gdk_pixbuf_get_from_surface (surface, 0, 0, width, height);
 
