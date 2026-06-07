@@ -64,6 +64,9 @@ proto_sources = [
 if wlprotocolsdep.version().version_compare('>=1.21')
   proto_sources += [['xdg-activation', 'staging', 'v1', ]]
 endif
+if cdata.get('HAVE_WP_POINTER_WARP')
+  proto_sources += [['pointer-warp', 'staging', 'v1', ]]
+endif
 
 gdk_wayland_gen_headers = []
 

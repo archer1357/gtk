@@ -653,6 +653,26 @@ gdk_wayland_device_warp (GdkDevice *device,
                          gdouble    x,
                          gdouble    y)
 {
+#ifdef HAVE_WP_POINTER_WARP
+  GdkWaylandSeat *seat;
+  GdkWaylandDisplay *display;
+  struct wl_surface *surface;
+
+  seat = GDK_WAYLAND_SEAT (gdk_device_get_seat (device));
+  display = GDK_WAYLAND_DISPLAY (seat->display);
+
+  if (!display->pointer_warp || !seat->pointer_info.focus)
+    return;
+
+  surface = gdk_wayland_window_get_wl_surface (seat->pointer_info.focus);
+
+  wp_pointer_warp_v1_warp_pointer (display->pointer_warp,
+                                   surface,
+                                   seat->wl_pointer,
+                                   wl_fixed_from_double (x),
+                                   wl_fixed_from_double (y),
+                                   seat->pointer_info.enter_serial);
+#endif
 }
 
 static void
