@@ -194,7 +194,7 @@ test_russian_plain_a (void)
 int
 main (int argc, char *argv[])
 {
-  g_test_init (&argc, &argv, NULL);
+  (g_test_init) (&argc, &argv, NULL);
   gtk_init ();
 
   mock_disp = g_object_new (mock_display_get_type (), NULL);
