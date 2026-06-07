@@ -1889,23 +1889,32 @@ gdk_key_event_matches (GdkEvent        *event,
       guint target_keyval = gdk_keyval_to_lower (keyval);
       gboolean exists_in_current_layout = FALSE;
       GdkKeymapKey *keys;
-      int n_keys;
+      guint n_keys;
 
-      /* 1. Prevent AZERTY Regressions: Check the entire active layout for the target keyval */
-      if (gdk_keymap_get_entries_for_keyval (keymap, target_keyval, &keys, &n_keys))
+      /* 1. Prevent AZERTY regressions: check the entire active layout for the target keyval.
+       * Use the cached variant to avoid a per-event GArray allocation.
+       * Note: `keys` is a pointer into the keymap's internal cache — do NOT g_free it.
+       */
+      gdk_keymap_get_cached_entries_for_keyval (keymap, target_keyval, &keys, &n_keys);
+      for (guint i = 0; i < n_keys; i++)
         {
-          for (int i = 0; i < n_keys; i++)
+          if (keys[i].group == self->translated[1].layout)
             {
-              if (keys[i].group == self->translated[1].layout)
-                {
-                  exists_in_current_layout = TRUE;
-                  break;
-                }
+              exists_in_current_layout = TRUE;
+              break;
             }
-          g_free (keys);
         }
 
-      /* 2. Fix non-Latin (Russian/Hebrew) layouts: Fallback to other physical layouts */
+      /* 2. Fix non-Latin (Russian/Hebrew) layouts: fallback to other physical layouts.
+       * We invert the lookup — querying all keyvals for this keycode across all groups —
+       * because get_cached_entries_for_keyval(keyval) may return nothing when the keyval
+       * only exists in an inactive group (e.g. 'n' is not in the Russian group at all).
+       *
+       * Level (Shift/AltGr column) is intentionally not checked here: the modifier-state
+       * matching above already distinguishes levels, and gdk_keyval_to_lower() normalises
+       * case so that both level-0 ('n') and level-1 ('N') of the physical key match the
+       * shortcut keyval correctly.
+       */
       if (!exists_in_current_layout)
         {
           GdkKeymapKey *keycode_keys;

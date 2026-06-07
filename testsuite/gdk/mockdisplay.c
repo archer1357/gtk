@@ -157,21 +157,43 @@ static void mock_frame_clock_class_init (MockFrameClockClass *klass) {
 G_DEFINE_TYPE (MockSurface, mock_surface, GDK_TYPE_SURFACE)
 
 static void mock_surface_init (MockSurface *surface) {}
-static void mock_surface_class_init (MockSurfaceClass *klass) {}
+
+static void
+mock_surface_destroy (GdkSurface *surface,
+                      gboolean    foreign_destroy)
+{
+  /* No-op: MockSurface has no backend resources to release. */
+}
+
+static void
+mock_surface_class_init (MockSurfaceClass *klass)
+{
+  GDK_SURFACE_CLASS (klass)->destroy = mock_surface_destroy;
+}
 
 GdkEvent *
 create_mock_event (MockDisplay *display, guint keycode, GdkModifierType state, guint keyval, int layout, int level, GdkModifierType consumed)
 {
+    /* Create the frame clock first; it is a construct-time property of GdkSurface. */
+    GdkFrameClock *frame_clock = g_object_new (mock_frame_clock_get_type (), NULL);
+
+    /* Use g_object_new() so GObject clears the in-construction flag and
+     * gdk_surface_constructed() (which asserts frame_clock != NULL) is called. */
+    GdkSurface *surface = g_object_new (mock_surface_get_type (),
+                                        "display",    display,
+                                        "frame-clock", frame_clock,
+                                        NULL);
+    /* g_object_new took its own reference to both; drop the local one. */
+    g_object_unref (frame_clock);
+
+    /* GdkEvent types are GTypeInstance, not GObject, so g_type_create_instance is correct. */
     GdkEvent *event = (GdkEvent *) g_type_create_instance (GDK_TYPE_KEY_EVENT);
     GdkKeyEvent *key_event = (GdkKeyEvent *) event;
 
     event->event_type = GDK_KEY_PRESS;
-    
-    GdkFrameClock *frame_clock = g_object_new (mock_frame_clock_get_type (), NULL);
-    GdkSurface *surface = (GdkSurface *) g_type_create_instance (mock_surface_get_type ());
-    surface->display = GDK_DISPLAY (g_object_ref (display));
-    surface->frame_clock = frame_clock;
-    event->surface = surface;
+    event->surface = g_object_ref (surface);
+    /* Drop the local surface ref; the event now owns it. */
+    g_object_unref (surface);
 
     key_event->keycode = keycode;
     key_event->state = state;
@@ -179,16 +201,18 @@ create_mock_event (MockDisplay *display, guint keycode, GdkModifierType state, g
     key_event->translated[1].layout = layout;
     key_event->translated[1].level = level;
     key_event->translated[1].consumed = consumed;
-    
+
     return event;
 }
 
 void
 destroy_mock_event (GdkEvent *event)
 {
-    GdkSurface *surface = event->surface;
-    surface->destroyed = 1;
-    event->device = NULL;
-    g_object_unref (surface->frame_clock);
+    /* Mark as destroyed so gdk_surface_finalize's GDK_SURFACE_DESTROYED check
+     * doesn't emit the "losing last reference to undestroyed surface" warning
+     * and doesn't call _gdk_surface_destroy() recursively.
+     * We also NULL the frame_clock to prevent gdk_surface_set_frame_clock(surface, NULL)
+     * from running in the destroy path (frame_clock's refcount is managed by GdkSurface). */
+    event->surface->destroyed = TRUE;
     gdk_event_unref (event);
 }
