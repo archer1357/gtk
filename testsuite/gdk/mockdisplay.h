@@ -1,11 +1,11 @@
 #pragma once
 
-#include "gdk/gdkdisplayprivate.h"
-#include "gdk/gdkeventsprivate.h"
-#include "gdk/gdkframeclockprivate.h"
-#include "gdk/gdkkeysprivate.h"
-#include "gdk/gdksurfaceprivate.h"
 #include <gdk/gdk.h>
+#include <gdk/gdkdisplayprivate.h>
+#include <gdk/gdkeventsprivate.h>
+#include <gdk/gdkframeclockprivate.h>
+#include <gdk/gdkkeysprivate.h>
+#include <gdk/gdksurfaceprivate.h>
 
 G_BEGIN_DECLS
 

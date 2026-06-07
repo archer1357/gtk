@@ -1,5 +1,7 @@
-#include "mockdisplay.h"
 #include "config.h"
+
+#define GDK_COMPILATION
+#include "mockdisplay.h"
 #include <gtk/gtk.h>
 
 /* --- Mock Data --- */
@@ -137,7 +139,7 @@ mock_keymap_class_init (MockKeymapClass *klass)
 G_DEFINE_TYPE (MockDisplay, mock_display, GDK_TYPE_DISPLAY)
 
 static void
-mock_display_init (MockDisplay *display)
+mock_display_init (G_GNUC_UNUSED MockDisplay *display)
 {
 }
 
@@ -156,15 +158,15 @@ mock_display_class_init (MockDisplayClass *klass)
 G_DEFINE_TYPE (MockFrameClock, mock_frame_clock, GDK_TYPE_FRAME_CLOCK)
 
 static void
-mock_frame_clock_init (MockFrameClock *clock)
+mock_frame_clock_init (G_GNUC_UNUSED MockFrameClock *clock)
 {
 }
 static void
-mock_frame_clock_freeze (GdkFrameClock *clock)
+mock_frame_clock_freeze (G_GNUC_UNUSED GdkFrameClock *clock)
 {
 }
 static void
-mock_frame_clock_thaw (GdkFrameClock *clock)
+mock_frame_clock_thaw (G_GNUC_UNUSED GdkFrameClock *clock)
 {
 }
 
@@ -178,13 +180,13 @@ mock_frame_clock_class_init (MockFrameClockClass *klass)
 G_DEFINE_TYPE (MockSurface, mock_surface, GDK_TYPE_SURFACE)
 
 static void
-mock_surface_init (MockSurface *surface)
+mock_surface_init (G_GNUC_UNUSED MockSurface *surface)
 {
 }
 
 static void
-mock_surface_destroy (GdkSurface *surface,
-                      gboolean foreign_destroy)
+mock_surface_destroy (G_GNUC_UNUSED GdkSurface *surface,
+                      G_GNUC_UNUSED gboolean foreign_destroy)
 {
   /* No-op: MockSurface has no backend resources to release. */
 }
