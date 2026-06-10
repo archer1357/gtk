@@ -86,6 +86,7 @@
 
 #ifdef GDK_WINDOWING_WIN32
 #include "win32/gdkwin32.h"
+#include "win32/gdkprivate-win32.h"
 #endif
 
 #ifdef GDK_WINDOWING_WAYLAND
@@ -193,6 +194,9 @@
 #define MNEMONICS_DELAY 300 /* ms */
 #define NO_CONTENT_CHILD_NAT 200 /* ms */
 #define VISIBLE_FOCUS_DURATION 3 /* s */
+#if defined (GDK_WINDOWING_X11) || defined (GDK_WINDOWING_WIN32)
+#define GDK_WM_THEME_SUPPORT
+#endif
 
 
 /* In case the content (excluding header bar and shadows) of the window
@@ -459,7 +463,7 @@ static void     get_shadow_width                      (GtkWindow    *window,
 static gboolean    gtk_window_activate_menubar        (GtkWidget    *widget,
                                                        GVariant     *args,
                                                        gpointer      unused);
-#ifdef GDK_WINDOWING_X11
+#ifdef GDK_WM_THEME_SUPPORT
 static void        gtk_window_on_theme_variant_changed (GtkSettings *settings,
                                                         GParamSpec  *pspec,
                                                         GtkWindow   *window);
@@ -1852,7 +1856,7 @@ gtk_window_init (GtkWindow *window)
 
   g_object_ref_sink (window);
 
-#ifdef GDK_WINDOWING_X11
+#ifdef GDK_WM_THEME_SUPPORT
   g_signal_connect (gtk_settings_get_for_display (priv->display),
                     "notify::gtk-interface-color-scheme",
                     G_CALLBACK (gtk_window_on_theme_variant_changed), window);
@@ -3920,7 +3924,7 @@ gtk_window_finalize (GObject *object)
   if (seat)
     g_signal_handlers_disconnect_by_func (seat, device_removed_cb, window);
 
-#ifdef GDK_WINDOWING_X11
+#ifdef GDK_WM_THEME_SUPPORT
   g_signal_handlers_disconnect_by_func (gtk_settings_get_for_display (priv->display),
                                         gtk_window_on_theme_variant_changed,
                                         window);
@@ -5955,7 +5959,7 @@ gtk_window_set_display (GtkWindow  *window,
   if (priv->transient_parent && gtk_widget_get_display (GTK_WIDGET (priv->transient_parent)) != display)
     gtk_window_set_transient_for (window, NULL);
 
-#ifdef GDK_WINDOWING_X11
+#ifdef GDK_WM_THEME_SUPPORT
   g_signal_handlers_disconnect_by_func (gtk_settings_get_for_display (priv->display),
                                         gtk_window_on_theme_variant_changed, window);
   g_signal_connect (gtk_settings_get_for_display (display),
@@ -5982,26 +5986,36 @@ gtk_window_set_display (GtkWindow  *window,
 static void
 gtk_window_set_theme_variant (GtkWindow *window)
 {
-#ifdef GDK_WINDOWING_X11
+#ifdef GDK_WM_THEME_SUPPORT
   GtkWindowPrivate *priv = gtk_window_get_instance_private (window);
   GtkInterfaceColorScheme color_scheme;
+  gboolean is_dark;
 
   g_object_get (gtk_settings_get_for_display (priv->display),
                 "gtk-interface-color-scheme", &color_scheme,
                 NULL);
 
+  is_dark = color_scheme == GTK_INTERFACE_COLOR_SCHEME_DARK;
+
+#ifdef GDK_WINDOWING_X11
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 
   if (GDK_IS_X11_SURFACE (priv->surface))
     gdk_x11_surface_set_theme_variant (priv->surface,
-                                       color_scheme == GTK_INTERFACE_COLOR_SCHEME_DARK ? "dark" : NULL);
+                                       is_dark ? "dark" : NULL);
 
 G_GNUC_END_IGNORE_DEPRECATIONS
+#endif
+
+#ifdef GDK_WINDOWING_WIN32
+  if (GDK_IS_WIN32_SURFACE (priv->surface))
+    gdk_win32_surface_set_wm_dark (priv->surface, is_dark);
+#endif
 
 #endif
 }
 
-#ifdef GDK_WINDOWING_X11
+#ifdef GDK_WM_THEME_SUPPORT
 static void
 gtk_window_on_theme_variant_changed (GtkSettings *settings,
                                      GParamSpec  *pspec,
