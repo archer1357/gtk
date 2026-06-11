@@ -116,6 +116,63 @@ static GSourceFuncs sleep_source_funcs = {
   NULL /* finalize */
 };
 
+typedef struct
+{
+  GSource source;
+} GdkTimeoutDeadlineSource;
+
+static gboolean
+gdk_timeout_deadline_source_dispatch (GSource     *source,
+                                      GSourceFunc  callback,
+                                      gpointer     user_data)
+{
+  if (callback == NULL)
+    return G_SOURCE_REMOVE;
+
+  return callback (user_data);
+}
+
+static GSourceFuncs gdk_timeout_deadline_source_funcs = {
+  NULL,
+  NULL,
+  gdk_timeout_deadline_source_dispatch,
+  NULL /* finalize */
+};
+
+static GSource *
+gdk_timeout_new_deadline (gint64 deadline)
+{
+  GSource *source;
+
+  source = g_source_new (&gdk_timeout_deadline_source_funcs,
+                         sizeof (GdkTimeoutDeadlineSource));
+  g_source_set_ready_time (source, deadline);
+
+  return source;
+}
+
+static guint
+frame_clock_source_add (int             priority,
+                        gint64          deadline,
+                        GSourceFunc     function,
+                        gpointer        data,
+                        GDestroyNotify  notify,
+                        const char     *name)
+{
+  GSource *source;
+  guint id;
+
+  source = gdk_timeout_new_deadline (deadline);
+  g_source_set_priority (source, priority);
+  g_source_set_callback (source, function, data, notify);
+  g_source_set_static_name (source, name);
+
+  id = g_source_attach (source, NULL);
+  g_source_unref (source);
+
+  return id;
+}
+
 static gint64
 get_sleep_serial (void)
 {
@@ -174,58 +231,21 @@ compute_smooth_frame_time (GdkFrameClock *clock,
                            gint64 frame_interval)
 {
   GdkFrameClockIdlePrivate *priv = GDK_FRAME_CLOCK_IDLE (clock)->priv;
-  int frames_passed;
+  gint64 frames_passed;
   gint64 new_smoothed_time;
-  gint64 current_error;
-  gint64 correction_magnitude;
 
   /* Consecutive frame, assume it is an integer number of frames later, so round to nearest such */
   /* NOTE:  This is >= 0, because smoothed_frame_time_base is < frame_interval/2 from old_frame_time
    *        and new_frame_time >= old_frame_time. */
   frames_passed = (new_frame_time - smoothed_frame_time_base + frame_interval / 2) / frame_interval;
+  if (new_frame_time_is_vsync_related)
+    frames_passed = MAX (frames_passed, 1);
 
   /* We use an approximately whole number of frames in the future from
    * last smoothed frame time. This way we avoid minor jitter in the
    * frame times making the animation speed uneven, but still animate
    * evenly in case of whole frame skips. */
   new_smoothed_time = smoothed_frame_time_base + frames_passed * frame_interval;
-
-  /* However, sometimes the smoothed time is too much off from the
-   * real time. For example, if the first frame clock cycle happened
-   * not due to a frame rendering but an input event, then
-   * new_frame_time could happen to be near the middle between two
-   * frames. If that happens and we then start regularly animating at
-   * the refresh_rate, then the jitter in the real time may cause us
-   * to randomly sometimes round up, and sometimes down.
-   *
-   * To combat this we converge the smooth time towards the real time
-   * in a way that is slow when they are near and fast when they are
-   * far from each other.
-   *
-   * This is done by using the square of the error as the correction
-   * magnitude. I.e. if the error is 0.5 frame, we correct by
-   * 0.5*0.5=0.25 frame, if the error is 0.25 we correct by 0.125, if
-   * the error is 0.1, frame we correct by 0.01 frame, etc.
-   *
-   * The actual computation is:
-   *   (current_error/frame_interval)*(current_error/frame_interval)*frame_interval
-   * But this can be simplified as below.
-   *
-   * Note: We only do this correction if the new frame is caused by a
-   * thaw of the frame clock, so that we know the time is actually
-   * related to the physical vblank. For frameclock cycles triggered
-   * by other events we always step up in whole frames from the last
-   * reported time.
-   */
-  if (new_frame_time_is_vsync_related)
-    {
-      current_error = new_smoothed_time - new_frame_time;
-      correction_magnitude = current_error * current_error / frame_interval; /* Note, this is always > 0 due to the square */
-      if (current_error > 0)
-        new_smoothed_time -= correction_magnitude;
-      else
-        new_smoothed_time += correction_magnitude;
-    }
 
   /* Ensure we're always monotonic  */
   if (new_smoothed_time <= priv->smoothed_frame_time_reported)
@@ -310,39 +330,35 @@ maybe_start_idle (GdkFrameClockIdle *self,
 
   if (should_run_flush_idle (self) || should_run_paint_idle (self))
     {
-      guint min_interval = 0;
+      gint64 ready_time = 0;
 
-      if (priv->min_next_frame_time != 0 &&
+      if (!caused_by_thaw &&
+          priv->min_next_frame_time != 0 &&
           !GDK_DEBUG_CHECK (NO_VSYNC))
-        {
-          gint64 now = g_get_monotonic_time ();
-          gint64 min_interval_us = MAX (priv->min_next_frame_time, now) - now;
-          min_interval = (min_interval_us + 500) / 1000;
-        }
+        ready_time = priv->min_next_frame_time;
 
       if (priv->flush_idle_id == 0 && should_run_flush_idle (self))
         {
-          GSource *source;
-
-          priv->flush_idle_id = g_timeout_add_full (GDK_PRIORITY_EVENTS + 1,
-                                                    min_interval,
-                                                    gdk_frame_clock_flush_idle,
-                                                    g_object_ref (self),
-                                                    (GDestroyNotify) g_object_unref);
-          source = g_main_context_find_source_by_id (NULL, priv->flush_idle_id);
-          g_source_set_static_name (source, "[gtk] gdk_frame_clock_flush_idle");
+          priv->flush_idle_id =
+            frame_clock_source_add (GDK_PRIORITY_EVENTS + 1,
+                                    ready_time,
+                                    gdk_frame_clock_flush_idle,
+                                    g_object_ref (self),
+                                    (GDestroyNotify) g_object_unref,
+                                    "[gtk] gdk_frame_clock_flush_idle");
         }
 
       if (!priv->in_paint_idle &&
 	  priv->paint_idle_id == 0 && should_run_paint_idle (self))
         {
           priv->paint_is_thaw = caused_by_thaw;
-          priv->paint_idle_id = g_timeout_add_full (GDK_PRIORITY_REDRAW,
-                                                    min_interval,
-                                                    gdk_frame_clock_paint_idle,
-                                                    g_object_ref (self),
-                                                    (GDestroyNotify) g_object_unref);
-          gdk_source_set_static_name_by_id (priv->paint_idle_id, "[gtk] gdk_frame_clock_paint_idle");
+          priv->paint_idle_id =
+            frame_clock_source_add (GDK_PRIORITY_REDRAW,
+                                    ready_time,
+                                    gdk_frame_clock_paint_idle,
+                                    g_object_ref (self),
+                                    (GDestroyNotify) g_object_unref,
+                                    "[gtk] gdk_frame_clock_paint_idle");
         }
     }
 }
@@ -401,8 +417,9 @@ gdk_frame_clock_flush_idle (void *data)
  *
  * The built-in `%` operator returns the former, positive_modulo() returns the latter.
  */
-static int
-positive_modulo (int i, int n)
+static gint64
+positive_modulo (gint64 i,
+                 gint64 n)
 {
   return (i % n + n) % n;
 }
@@ -528,7 +545,7 @@ gdk_frame_clock_paint_idle (void *data)
                       compute_smooth_frame_time (clock, priv->frame_time + priv->smoothed_frame_time_phase,
                                                  priv->paint_is_thaw,
                                                  priv->smoothed_frame_time_base,
-                                                 priv->smoothed_frame_time_period);
+                                                 frame_interval);
                 }
 
               priv->smoothed_frame_time_period = frame_interval;
