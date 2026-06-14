@@ -136,6 +136,8 @@ gdk_wayland_keymap_get_entries_for_keyval (GdkKeymap *keymap,
   xkb_keycode_t min_keycode, max_keycode;
   uint64_t len = retval->len;
 
+  guint up_keyval = gdk_keyval_to_upper (keyval);
+
   min_keycode = xkb_keymap_min_keycode (xkb_keymap);
   max_keycode = xkb_keymap_max_keycode (xkb_keymap);
   for (keycode = min_keycode; keycode < max_keycode; keycode++)
@@ -153,7 +155,7 @@ gdk_wayland_keymap_get_entries_for_keyval (GdkKeymap *keymap,
               num_syms = xkb_keymap_key_get_syms_by_level (xkb_keymap, keycode, layout, level, &syms);
               for (sym = 0; sym < num_syms; sym++)
                 {
-                  if (syms[sym] == keyval)
+                  if (gdk_keyval_to_upper(syms[sym]) == up_keyval)
                     {
                       GdkKeymapKey key;
 
