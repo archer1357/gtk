@@ -51,8 +51,10 @@ cocoa_dep = dependency('appleframeworks', modules : 'Cocoa', required : true)
 carbon_dep = dependency('appleframeworks', modules : 'Carbon', required : true)
 quartzcore_dep = dependency('appleframeworks', modules : 'QuartzCore', required : true)
 iosurface_dep = dependency('appleframeworks', modules: 'IOSurface', required: true)
+coreservices_dep = dependency('appleframeworks', modules : 'CoreServices', required : true)
+appservices_dep = dependency('appleframeworks', modules : 'ApplicationServices', required : true)
 
-gdk_quartz_deps = [ core_graphics_dep, appkit_dep, cocoa_dep, carbon_dep, quartzcore_dep, iosurface_dep ]
+gdk_quartz_deps = [ core_graphics_dep, appkit_dep, cocoa_dep, carbon_dep, quartzcore_dep, iosurface_dep, coreservices_dep, appservices_dep ]
 
 # UniformTypeIdentifiers was introduced in MacOS 11.0 - Only use if available
 # Check MAC_OS_X_VERSION_MAX_ALLOWED macro
