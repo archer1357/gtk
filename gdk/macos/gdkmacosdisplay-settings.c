@@ -23,22 +23,26 @@
 #include "config.h"
 
 #include <AppKit/AppKit.h>
+#include <CoreFoundation/CoreFoundation.h>
 
 #include "gdkdisplayprivate.h"
 
 #include "gdkmacosdisplay-private.h"
 #include "gdkmacosutils-private.h"
 
+#include "gtk/gtkenums.h"
+
 typedef struct
 {
-  const char *font_name;
-  int         xft_dpi;
-  int         double_click_time;
-  int         cursor_blink_time;
-  guint       reduced_motion : 1;
-  guint       shell_shows_desktop : 1;
-  guint       shell_shows_menubar : 1;
-  guint       primary_button_warps_slider : 1;
+  const char              *font_name;
+  int                      xft_dpi;
+  int                      double_click_time;
+  int                      cursor_blink_time;
+  GtkInterfaceColorScheme  color_scheme;
+  guint                    reduced_motion : 1;
+  guint                    shell_shows_desktop : 1;
+  guint                    shell_shows_menubar : 1;
+  guint                    primary_button_warps_slider : 1;
 } GdkMacosSettings;
 
 static GdkMacosSettings current_settings;
@@ -71,6 +75,18 @@ _gdk_macos_settings_load (GdkMacosSettings *settings)
 
   settings->primary_button_warps_slider =
       [[NSUserDefaults standardUserDefaults] boolForKey:@"AppleScrollerPagingBehavior"] == YES;
+
+  {
+    CFStringRef style = CFPreferencesCopyValue (CFSTR ("AppleInterfaceStyle"),
+                                               kCFPreferencesAnyApplication,
+                                               kCFPreferencesCurrentUser,
+                                               kCFPreferencesAnyHost);
+    settings->color_scheme = (style && CFEqual (style, CFSTR ("Dark")))
+        ? GTK_INTERFACE_COLOR_SCHEME_DARK
+        : GTK_INTERFACE_COLOR_SCHEME_LIGHT;
+    if (style)
+      CFRelease (style);
+  }
 
   fval = [defaults floatForKey:@"com.apple.mouse.doubleClickThreshold"];
   if (fval == 0.0)
@@ -114,6 +130,11 @@ _gdk_macos_display_get_setting (GdkMacosDisplay *self,
     }
 
   if (FALSE) {}
+  else if (strcmp (setting, "gtk-interface-color-scheme") == 0)
+    {
+      g_value_set_enum (value, current_settings.color_scheme);
+      ret = TRUE;
+    }
   else if (strcmp (setting, "gtk-interface-reduced-motion") == 0)
     {
       /* 0: GTK_REDUCED_MOTION_NO_PREFERENCE
@@ -173,6 +194,11 @@ _gdk_macos_display_reload_settings (GdkMacosDisplay *self)
   old_settings = current_settings;
   _gdk_macos_settings_load (&current_settings);
   current_settings_initialized = TRUE;
+
+  if (old_settings.color_scheme != current_settings.color_scheme)
+    {
+      gdk_display_setting_changed (GDK_DISPLAY (self), "gtk-interface-color-scheme");
+    }
 
   if (old_settings.xft_dpi != current_settings.xft_dpi)
     gdk_display_setting_changed (GDK_DISPLAY (self), "gtk-xft-dpi");

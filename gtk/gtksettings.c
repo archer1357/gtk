@@ -1361,6 +1361,10 @@ gtk_settings_notify (GObject    *object,
     case PROP_APPLICATION_PREFER_DARK_THEME:
       settings_update_theme (settings);
       break;
+    case PROP_INTERFACE_COLOR_SCHEME:
+    case PROP_INTERFACE_CONTRAST:
+      settings_update_theme (settings);
+      break;
     case PROP_XFT_DPI:
       settings_invalidate_style (settings);
       gtk_system_setting_changed (settings->display, GTK_SYSTEM_SETTING_DPI);
