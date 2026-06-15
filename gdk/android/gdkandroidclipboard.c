@@ -721,9 +721,14 @@ gdk_android_clipboard_class_init (GdkAndroidClipboardClass *klass)
  * getSystemService(CLIPBOARD_SERVICE) only returns the manager from an activity
  * context; at display-open time (when the clipboard object is constructed) the
  * current context is still the application (see gdk_android_set_latest_activity in
- * the runtime start: "thiz isn't actually an activity"), so an early fetch yields
- * NULL on older Android. A real ToplevelActivity is bound shortly after, so we
- * defer the fetch to the first actual clipboard use and retry until it succeeds.
+ * the runtime start: "this isn't actually an activity"), so an early fetch yields
+ * NULL on older Android. A real ToplevelActivity is bound shortly after, so the
+ * fetch is deferred to the first actual clipboard use.
+ *
+ * This is not a busy loop: it just retries on each subsequent clipboard call and
+ * returns FALSE until a manager is available. If one never appears (no activity is
+ * ever bound), every caller handles the FALSE return and the clipboard simply stays
+ * inert - no spinning, no error spam beyond the per-call warning.
  *
  * Runs on the GTK thread, like every other clipboard entry point, so no locking. */
 static gboolean
