@@ -24,6 +24,7 @@
 /* for GskRepeat */
 #include "gsk/gskgradientprivate.h"
 #include "gsk/gskshadownodeprivate.h"
+#include "gsk/gskconvolutionnodeprivate.h"
 #include "gsk/gskturbulencenodeprivate.h"
 
 G_BEGIN_DECLS
@@ -65,6 +66,15 @@ void                    gtk_snapshot_push_arithmetic            (GtkSnapshot    
                                                                  const graphene_rect_t  *bounds,
                                                                  GdkColorState          *color_state,
                                                                  const float             factors[4]);
+void                    gtk_snapshot_push_convolution           (GtkSnapshot            *snapshot,
+                                                                 const graphene_rect_t  *bounds,
+                                                                 GskRepeat               repeat,
+                                                                 GdkColorState          *color_state,
+                                                                 const GskConvolution   *convolution,
+                                                                 const graphene_size_t  *kernel_unit_length,
+                                                                 float                   divisor,
+                                                                 float                   bias,
+                                                                 gboolean                preserve_alpha);
 
 void                    gtk_snapshot_add_color                  (GtkSnapshot            *snapshot,
                                                                  const GdkColor         *color,
