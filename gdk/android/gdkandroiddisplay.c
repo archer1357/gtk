@@ -19,6 +19,10 @@
 
 #include "config.h"
 
+/* Expose VK_KHR_android_surface (vulkan_android.h) before any header pulls in
+ * vulkan.h, so VK_KHR_ANDROID_SURFACE_EXTENSION_NAME is available below. */
+#define VK_USE_PLATFORM_ANDROID_KHR
+
 #include "gdkdisplayprivate.h"
 #include "gdkeventsprivate.h"
 #include "gdkframeclockprivate.h"
@@ -34,6 +38,9 @@
 #include "gdkandroiddevice-private.h"
 #include "gdkandroidkeymap-private.h"
 #include "gdkandroidglcontext-private.h"
+#ifdef GDK_RENDERING_VULKAN
+#include "gdkandroidvulkancontext-private.h"
+#endif
 
 #include "gdkandroiddisplay-private.h"
 
@@ -255,8 +262,13 @@ gdk_android_display_class_init (GdkAndroidDisplayClass *klass)
   display_class->toplevel_type = GDK_TYPE_ANDROID_TOPLEVEL;
   display_class->popup_type = GDK_TYPE_ANDROID_POPUP;
   display_class->cairo_context_type = GDK_TYPE_ANDROID_CAIRO_CONTEXT;
+#ifdef GDK_RENDERING_VULKAN
+  display_class->vk_context_type = GDK_TYPE_ANDROID_VULKAN_CONTEXT;
+  display_class->vk_extension_name = VK_KHR_ANDROID_SURFACE_EXTENSION_NAME;
+#else
   display_class->vk_context_type = G_TYPE_NONE;
   display_class->vk_extension_name = NULL;
+#endif
 
   display_class->get_name = gdk_android_display_get_name;
   display_class->beep = gdk_android_display_beep;

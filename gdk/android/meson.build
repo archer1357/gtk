@@ -11,6 +11,7 @@ gdk_android_sources = files([
   'gdkandroidclipboard.c',
   'gdkandroiddnd.c',
   'gdkandroidglcontext.c',
+  'gdkandroidvulkancontext.c',
   'gdkandroidseat.c',
   'gdkandroiddevice.c',
   'gdkandroidkeymap.c',
