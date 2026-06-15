@@ -23,6 +23,7 @@ gsk_private_gpu_shaders = files([
   'gskgpucomponenttransfer.glsl',
   'gskgpucomposite.glsl',
   'gskgpuconicgradient.glsl',
+  'gskgpuconvolution.glsl',
   'gskgpuconvert.glsl',
   'gskgpuconvertbuiltin.glsl',
   'gskgpuconvertcicp.glsl',

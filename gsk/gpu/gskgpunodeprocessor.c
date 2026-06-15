@@ -25,6 +25,7 @@
 #include "gskgpuconvertcicpopprivate.h"
 #include "gskgpuconvertopprivate.h"
 #include "gskgpucrossfadeopprivate.h"
+#include "gskgpuconvolutionopprivate.h"
 #include "gskgpudisplacementopprivate.h"
 #include "gskgpudeviceprivate.h"
 #include "gskgpuframeprivate.h"
@@ -59,6 +60,7 @@
 #include "gskcrossfadenode.h"
 #include "gskdebugprivate.h"
 #include "gskdebugnode.h"
+#include "gskconvolutionnodeprivate.h"
 #include "gskdisplacementnodeprivate.h"
 #include "gskfillnode.h"
 #include "gskinsetshadownodeprivate.h"
@@ -3709,6 +3711,98 @@ gsk_gpu_node_processor_add_turbulence_node (GskGpuRenderPass *self,
   gdk_color_state_unref (image_cs);
 }
 
+static void
+gsk_gpu_node_processor_add_convolution_node (GskGpuRenderPass *self,
+                                             GskRenderNode    *node)
+{
+  graphene_rect_t bounds, child_bounds, child_rect;
+  GskRenderNode *child;
+  GskGpuImage *child_image, *kernel_image;
+  GdkTexture *kernel_texture;
+  GBytes *kernel_bytes;
+  const size_t *order;
+  const float *kernel;
+  const size_t *anchor;
+  GdkColorState *image_cs;
+  const GskConvolution *convolution;
+
+  if (!gsk_gpu_node_processor_clip_bounds (self,
+                                           &node->bounds,
+                                           gsk_convolution_node_get_snap (node),
+                                           &bounds))
+    return;
+
+  child = gsk_convolution_node_get_child (node);
+  convolution = gsk_convolution_node_get_convolution (node);
+  order = gsk_convolution_get_order (convolution);
+  kernel = gsk_convolution_get_kernel (convolution);
+  anchor = gsk_convolution_get_anchor (convolution);
+
+  child_bounds = bounds;
+  graphene_rect_inset (&child_bounds,
+                       - (float) MAX (anchor[0], order[0] - anchor[0] - 1),
+                       - (float) MAX (anchor[1], order[1] - anchor[1] - 1));
+
+  child_image = gsk_gpu_node_processor_get_node_as_image (self,
+                                                          0,
+                                                          &child_bounds,
+                                                          child,
+                                                          0,
+                                                          &child_rect);
+
+  if (child_image == NULL)
+    return;
+
+  {
+    size_t n = order[0] * order[1];
+    float *kernel_data = g_new0 (float, n * 4);
+    size_t stride;
+
+    for (unsigned int i = 0; i < n; i++)
+      kernel_data[i * 4] = kernel[i];
+
+    stride = n * 4 * sizeof (float);
+    kernel_bytes = g_bytes_new_take (kernel_data, stride);
+    kernel_texture = GDK_TEXTURE (gdk_memory_texture_new (n, 1,
+                                  GDK_MEMORY_R32G32B32A32_FLOAT_PREMULTIPLIED,
+                                  kernel_bytes,
+                                  stride));
+    g_bytes_unref (kernel_bytes);
+  }
+
+  kernel_image = gsk_gpu_lookup_texture (self->frame, self->ccs, kernel_texture, FALSE, &image_cs);
+  g_object_unref (kernel_texture);
+
+  if (kernel_image == NULL)
+    {
+      g_object_unref (child_image);
+      return;
+    }
+
+  gsk_gpu_convolution_op (self,
+                          self->ccs,
+                          gsk_convolution_node_get_color_state (node),
+                          &bounds,
+                          kernel_image,
+                          GSK_GPU_SAMPLER_NEAREST,
+                          child_image,
+                          GSK_GPU_SAMPLER_TRANSPARENT,
+                          gsk_convolution_node_get_preserve_alpha (node),
+                          &child_rect,
+                          (unsigned int) order[0],
+                          (unsigned int) order[1],
+                          (unsigned int) anchor[0],
+                          (unsigned int) anchor[1],
+                          gsk_convolution_node_get_divisor (node),
+                          gsk_convolution_node_get_bias (node),
+                          gsk_convolution_node_get_repeat (node),
+                          gsk_convolution_node_get_kernel_unit_length (node));
+
+  g_object_unref (kernel_image);
+  g_object_unref (child_image);
+  gdk_color_state_unref (image_cs);
+}
+
 static const struct
 {
   void                  (* process_node)                        (GskGpuRenderPass    *self,
@@ -3875,6 +3969,10 @@ static const struct
   },
   [GSK_TURBULENCE_NODE] = {
     gsk_gpu_node_processor_add_turbulence_node,
+    NULL,
+  },
+  [GSK_CONVOLUTION_NODE] = {
+    gsk_gpu_node_processor_add_convolution_node,
     NULL,
   },
 };
