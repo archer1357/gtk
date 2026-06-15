@@ -21,6 +21,7 @@
 #include "gsk/gskarithmeticnodeprivate.h"
 #include "gsk/gskblendnodeprivate.h"
 #include "gsk/gskcolormatrixnodeprivate.h"
+#include "gsk/gskconvolutionnodeprivate.h"
 #include "gsk/gskcomponenttransfernodeprivate.h"
 #include "gsk/gskdisplacementnodeprivate.h"
 #include "gdk/gdksurfaceprivate.h"
@@ -288,6 +289,25 @@ G_GNUC_END_IGNORE_DEPRECATIONS
         res = gsk_arithmetic_node_new (&bounds, snap, first, second, color_state, k);
         gsk_render_node_unref (first);
         gsk_render_node_unref (second);
+        return res;
+      }
+
+    case GSK_CONVOLUTION_NODE:
+      {
+        graphene_rect_t bounds;
+        gsk_render_node_get_bounds ((GskRenderNode *) node, &bounds);
+        child = node_attach (gsk_convolution_node_get_child (node), surface, idx);
+        res = gsk_convolution_node_new (&bounds,
+                                        gsk_convolution_node_get_snap (node),
+                                        child,
+                                        gsk_convolution_node_get_repeat (node),
+                                        gsk_convolution_node_get_color_state (node),
+                                        gsk_convolution_node_get_convolution (node),
+                                        gsk_convolution_node_get_kernel_unit_length (node),
+                                        gsk_convolution_node_get_divisor (node),
+                                        gsk_convolution_node_get_bias (node),
+                                        gsk_convolution_node_get_preserve_alpha (node));
+        gsk_render_node_unref (child);
         return res;
       }
 
