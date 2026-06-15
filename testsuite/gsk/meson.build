@@ -68,6 +68,7 @@ compare_render_tests = [
   'clip-translate-offscreen',
   'clipped-repeat',
   'clipped_rounded_clip',
+  'convolution-identity',
   'color-blur0',
   'color-dodge-nan',
   'color-matrix-identity',
