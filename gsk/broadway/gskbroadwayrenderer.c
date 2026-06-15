@@ -320,6 +320,7 @@ collect_reused_child_nodes (GskRenderer *renderer,
     case GSK_DISPLACEMENT_NODE:
     case GSK_ARITHMETIC_NODE:
     case GSK_TURBULENCE_NODE:
+    case GSK_CONVOLUTION_NODE:
 
     default:
 
@@ -926,6 +927,7 @@ gsk_broadway_renderer_add_node (GskRenderer *renderer,
     case GSK_DISPLACEMENT_NODE:
     case GSK_ARITHMETIC_NODE:
     case GSK_TURBULENCE_NODE:
+    case GSK_CONVOLUTION_NODE:
     default:
       break; /* Fallback */
     }
