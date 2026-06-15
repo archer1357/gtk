@@ -136,11 +136,9 @@ gdk_wayland_keymap_get_entries_for_keyval (GdkKeymap *keymap,
   xkb_keycode_t min_keycode, max_keycode;
   uint64_t len = retval->len;
 
-  guint up_keyval = gdk_keyval_to_upper (keyval);
-
   min_keycode = xkb_keymap_min_keycode (xkb_keymap);
   max_keycode = xkb_keymap_max_keycode (xkb_keymap);
-  for (keycode = min_keycode; keycode < max_keycode; keycode++)
+  for (keycode = min_keycode; keycode <= max_keycode; keycode++)
     {
       xkb_layout_index_t num_layouts, layout;
       num_layouts = xkb_keymap_num_layouts_for_key (xkb_keymap, keycode);
@@ -155,15 +153,9 @@ gdk_wayland_keymap_get_entries_for_keyval (GdkKeymap *keymap,
               num_syms = xkb_keymap_key_get_syms_by_level (xkb_keymap, keycode, layout, level, &syms);
               for (sym = 0; sym < num_syms; sym++)
                 {
-                  if (gdk_keyval_to_upper(syms[sym]) == up_keyval)
+                  if (syms[sym] == keyval)
                     {
-                      GdkKeymapKey key;
-
-                      key.keycode = keycode;
-                      key.group = layout;
-                      key.level = level;
-
-                      g_array_append_val (retval, key);
+                      g_array_append_val (retval, ((GdkKeymapKey) { .keycode = keycode, .group = layout, .level = level }));
                     }
                 }
             }
