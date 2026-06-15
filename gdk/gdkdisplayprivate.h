@@ -107,6 +107,22 @@ struct _GdkDisplay
   VkInstance vk_instance;
   VkDebugReportCallbackEXT vk_debug_callback;
   VkPhysicalDevice vk_physical_device;
+  /* Vulkan 1.1 entry points resolved at runtime via vkGetInstanceProcAddr /
+   * vkGetDeviceProcAddr rather than linked directly: Android's libvulkan only
+   * exports them as link-time symbols from API 28, so a minSdk-26 build cannot
+   * reference them (and the Khronos headers carry no __INTRODUCED_IN annotation,
+   * so the weak-symbol flag does not help). The instance-level ones are loaded
+   * after the instance is created (NULL on a 1.0 loader -> the setup bails to GL);
+   * the device-level ones after the device is created. */
+  PFN_vkGetPhysicalDeviceFeatures2 vkGetPhysicalDeviceFeatures2;
+  PFN_vkGetPhysicalDeviceFormatProperties2 vkGetPhysicalDeviceFormatProperties2;
+  PFN_vkGetPhysicalDeviceExternalSemaphoreProperties vkGetPhysicalDeviceExternalSemaphoreProperties;
+  PFN_vkGetPhysicalDeviceProperties2 vkGetPhysicalDeviceProperties2;
+  PFN_vkGetPhysicalDeviceImageFormatProperties2 vkGetPhysicalDeviceImageFormatProperties2;
+  PFN_vkGetImageMemoryRequirements2 vkGetImageMemoryRequirements2;
+  PFN_vkBindImageMemory2 vkBindImageMemory2;
+  PFN_vkCreateSamplerYcbcrConversion vkCreateSamplerYcbcrConversion;
+  PFN_vkDestroySamplerYcbcrConversion vkDestroySamplerYcbcrConversion;
   VkDevice vk_device;
   VkQueue vk_queue;
   uint32_t vk_queue_family_index;

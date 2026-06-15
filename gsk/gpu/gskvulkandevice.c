@@ -363,7 +363,7 @@ gsk_vulkan_device_setup (GskVulkanDevice *self,
     .pNext = NULL
   };
 
-  vkGetPhysicalDeviceProperties2 (display->vk_physical_device, &vk_props);
+  display->vkGetPhysicalDeviceProperties2 (display->vk_physical_device, &vk_props);
   gsk_gpu_device_setup (GSK_GPU_DEVICE (self),
                         display,
                         vk_props.properties.limits.maxImageDimension2D,

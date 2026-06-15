@@ -5,6 +5,9 @@
 #include "gskgpucacheprivate.h"
 #include "gskgpucachedprivate.h"
 
+/* for the display-held Vulkan 1.1 entry points (vkCreate/DestroySamplerYcbcrConversion) */
+#include "gdk/gdkdisplayprivate.h"
+
 struct _GskVulkanYcbcr
 {
   GskGpuCached parent;
@@ -68,7 +71,7 @@ gsk_vulkan_ycbcr_finalize (GskGpuCached *cached)
   g_hash_table_remove (priv->ycbcr_cache, &self->info);
 
   vkDestroySampler (vk_device, self->vk_sampler, NULL);
-  vkDestroySamplerYcbcrConversion (vk_device, self->vk_conversion, NULL);
+  gsk_gpu_device_get_display (GSK_GPU_DEVICE (device))->vkDestroySamplerYcbcrConversion (vk_device, self->vk_conversion, NULL);
   vkDestroyDescriptorSetLayout (vk_device, self->vk_descriptor_set_layout, NULL);
   vkDestroyPipelineLayout (vk_device, self->vk_pipeline_layouts[0], NULL);
   vkDestroyPipelineLayout (vk_device, self->vk_pipeline_layouts[1], NULL);
@@ -167,7 +170,7 @@ gsk_vulkan_ycbcr_get (GskVulkanDevice          *device,
   self->info = *info;
 
   vk_chroma = gsk_vulkan_ycbcr_get_best_vk_chroma (info->vk_features);
-  GSK_VK_CHECK (vkCreateSamplerYcbcrConversion, vk_device,
+  GSK_VK_CHECK (gsk_gpu_device_get_display (GSK_GPU_DEVICE (device))->vkCreateSamplerYcbcrConversion, vk_device,
                                                 &(VkSamplerYcbcrConversionCreateInfo) {
                                                     .sType = VK_STRUCTURE_TYPE_SAMPLER_YCBCR_CONVERSION_CREATE_INFO,
                                                     .format = self->info.vk_format,
