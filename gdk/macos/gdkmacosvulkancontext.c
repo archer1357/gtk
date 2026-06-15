@@ -95,20 +95,12 @@ gdk_macos_vulkan_context_surface_attach (GdkDrawContext  *context,
 {
   GdkSurface *surface = gdk_draw_context_get_surface (context);
   NSView *view = _gdk_macos_surface_get_view (GDK_MACOS_SURFACE (surface));
-  NSWindow *window;
   double scale = gdk_surface_get_scale_factor (surface);
 
   CAMetalLayer *layer = [CAMetalLayer layer];
   [layer setOpaque:NO];
   [layer setContentsScale: scale];
   [view setLayer:layer];
-
-  /* This is a workaround to make sure a window is visible when
-   * gtk_widget_set_visible() is called on a window.
-   * Windows are presented normally with gtk_window_present().
-   */
-  if ((window = GDK_MACOS_SURFACE (surface)->window))
-    [window orderFront:window];
 
   return GDK_DRAW_CONTEXT_CLASS (gdk_macos_vulkan_context_parent_class)->surface_attach(context, error);
 }
