@@ -19,9 +19,38 @@
 
 #pragma once
 
+#include <android/input.h>
+
 #include "gdkandroidsurface-private.h"
 
 G_BEGIN_DECLS
+
+typedef struct
+{
+  const AInputEvent *native;  /* non-NULL only on API >= 31 (from *_fromJava) */
+  JNIEnv            *env;
+  jobject            jevent;  /* the Java MotionEvent / KeyEvent */
+} GdkAndroidInputEvent;
+
+gint32 gdk_android_input_get_source (const GdkAndroidInputEvent *e);
+gint32 gdk_android_input_get_device_id (const GdkAndroidInputEvent *e);
+
+gint32 gdk_android_motion_get_action (const GdkAndroidInputEvent *e);
+gint32 gdk_android_motion_get_meta_state (const GdkAndroidInputEvent *e);
+size_t gdk_android_motion_get_pointer_count (const GdkAndroidInputEvent *e);
+gint32 gdk_android_motion_get_pointer_id (const GdkAndroidInputEvent *e, size_t pointer_index);
+gfloat gdk_android_motion_get_x (const GdkAndroidInputEvent *e, size_t pointer_index);
+gfloat gdk_android_motion_get_y (const GdkAndroidInputEvent *e, size_t pointer_index);
+gint32 gdk_android_motion_get_tool_type (const GdkAndroidInputEvent *e, size_t pointer_index);
+gint32 gdk_android_motion_get_button_state (const GdkAndroidInputEvent *e);
+gfloat gdk_android_motion_get_axis_value (const GdkAndroidInputEvent *e, gint32 axis, size_t pointer_index);
+gint64 gdk_android_motion_get_event_time_ns (const GdkAndroidInputEvent *e);
+gint64 gdk_android_motion_get_down_time_ns (const GdkAndroidInputEvent *e);
+
+gint32 gdk_android_key_get_action (const GdkAndroidInputEvent *e);
+gint32 gdk_android_key_get_meta_state (const GdkAndroidInputEvent *e);
+gint32 gdk_android_key_get_key_code (const GdkAndroidInputEvent *e);
+gint64 gdk_android_key_get_event_time_ns (const GdkAndroidInputEvent *e);
 
 void gdk_android_events_handle_motion_event (GdkAndroidSurface *surface, jobject motion_event, jint event_identifier);
 void gdk_android_events_handle_key_event (GdkAndroidSurface *surface, jobject key_event);
