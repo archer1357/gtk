@@ -308,7 +308,7 @@ gdk_android_events_handle_motion_event (GdkAndroidSurface *surface,
   GdkModifierType mods = gdk_android_events_meta_to_gdk (gdk_android_motion_get_meta_state (&e));
   mods |= gdk_android_events_buttons_to_gdkmods (dev_impl->button_state);
 
-  gint64 time = gdk_android_motion_get_event_time_ns (&e) / 1000000 /* ns to ms */;
+  gint64 time = (gdk_android_motion_get_event_time_ns (&e) + 500000) / 1000000 /* ns to ms, rounded */;
 
   // Update keyboard focus on motion events only for autohide surfaces
   // This *doesn't really* match the behaviour of Mutter (autohide popups
@@ -550,7 +550,7 @@ gdk_android_events_handle_key_event (GdkAndroidSurface *surface,
   GdkModifierType mods = gdk_android_events_meta_to_gdk (gdk_android_key_get_meta_state (&e));
   mods |= gdk_android_events_buttons_to_gdkmods (((GdkAndroidDevice *) display->seat->logical_pointer)->button_state);
 
-  gint64 time = gdk_android_key_get_event_time_ns (&e) / 1000000 /* ns to ms */;
+  gint64 time = (gdk_android_key_get_event_time_ns (&e) + 500000) / 1000000 /* ns to ms, rounded */;
 
   gint32 keycode = gdk_android_key_get_key_code (&e);
 
