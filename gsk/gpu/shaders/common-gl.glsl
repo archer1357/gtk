@@ -9,10 +9,8 @@ uniform PushConstants
 {
     mat4 mvp;
     vec2 scale;
-    vec2 color_volume1;
-    vec2 color_volume2;
-    vec4 clip_mask_rect;
     mat3x4 clip;
+    vec4 clip_mask_rect;
 } push;
 
 #define GSK_GLOBAL_MVP push.mvp

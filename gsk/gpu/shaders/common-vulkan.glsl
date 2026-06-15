@@ -3,9 +3,6 @@
 layout(push_constant) uniform PushConstants {
     mat4 mvp;
     vec2 scale;
-    vec2 color_volume1;
-    vec2 color_volume2;
-    vec4 clip_mask_rect;
     mat3x4 clip;
 } push;
 
@@ -46,6 +43,14 @@ layout(location = 0, index = 1) out vec4 out_mask;
 
 #ifdef GSK_VULKAN_HAS_CLIP_MASK
 layout(set = 2, binding = 0) uniform sampler2D GSK_TEXTURE_MASK;
+/* clip_mask_rect lives past the 128-byte push-constant budget, so the clip-mask
+ * shader reads it from the globals UBO (set 3). Layout matches GskGpuGlobalsInstance. */
+layout(set = 3, binding = 0, std140) uniform GskGlobalsUbo {
+    mat4 mvp;
+    vec2 scale;
+    mat3x4 clip;
+    vec4 clip_mask_rect;
+} gsk_globals;
 #endif
 
 #include "rect.glsl"
@@ -54,7 +59,7 @@ float
 gsk_clip_mask_coverage (void)
 {
 #ifdef GSK_VULKAN_HAS_CLIP_MASK
-  vec2 coord = rect_get_coord (rect_new_size (push.clip_mask_rect), gl_FragCoord.xy);
+  vec2 coord = rect_get_coord (rect_new_size (gsk_globals.clip_mask_rect), gl_FragCoord.xy);
   return texture (GSK_TEXTURE_MASK, coord).a;
 #else
   return 1.0;

@@ -54,6 +54,9 @@
 #ifdef GDK_WINDOWING_WAYLAND
 #include <gdk/wayland/gdkwayland.h>
 #endif
+#ifdef GDK_WINDOWING_ANDROID
+#include <gdk/android/gdkandroid.h>
+#endif
 #ifdef GDK_WINDOWING_BROADWAY
 #include "broadway/gskbroadwayrenderer.h"
 #endif
@@ -635,16 +638,24 @@ vulkan_supported_platform (GdkSurface *surface,
   VkPhysicalDeviceProperties props;
   GError *error = NULL;
   gboolean platform_is_wayland;
+  gboolean platform_is_android;
 
 #ifdef GDK_WINDOWING_WAYLAND
   platform_is_wayland = GDK_IS_WAYLAND_DISPLAY (display);
 #else
   platform_is_wayland = FALSE;
 #endif
+#ifdef GDK_WINDOWING_ANDROID
+  /* Android always composites and the backend has a single fullscreen surface,
+   * so (like Wayland) Vulkan can be the primary renderer rather than fallback. */
+  platform_is_android = GDK_IS_ANDROID_DISPLAY (display);
+#else
+  platform_is_android = FALSE;
+#endif
 
-  if (!platform_is_wayland && !as_fallback)
+  if (!platform_is_wayland && !platform_is_android && !as_fallback)
     {
-      GSK_DEBUG (RENDERER, "Not using Vulkan: platform is not Wayland");
+      GSK_DEBUG (RENDERER, "Not using Vulkan: platform is not Wayland or Android");
       return FALSE;
     }
 

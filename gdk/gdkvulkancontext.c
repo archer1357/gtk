@@ -610,7 +610,7 @@ physical_device_supports_extension (VkPhysicalDevice  device,
 }
 
 static GdkVulkanFeatures
-physical_device_check_features (VkPhysicalDevice device)
+physical_device_check_features (GdkDisplay *display, VkPhysicalDevice device)
 {
   VkPhysicalDeviceSwapchainMaintenance1FeaturesEXT swapchain_maintenance1_features = {
       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT,
@@ -632,8 +632,8 @@ physical_device_check_features (VkPhysicalDevice device)
   };
   GdkVulkanFeatures features;
 
-  vkGetPhysicalDeviceFeatures2 (device, &v10_features);
-  vkGetPhysicalDeviceExternalSemaphoreProperties (device,
+  display->vkGetPhysicalDeviceFeatures2 (device, &v10_features);
+  display->vkGetPhysicalDeviceExternalSemaphoreProperties (device,
                                                   &(VkPhysicalDeviceExternalSemaphoreInfo) {
 		                                      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_INFO,
 		                                      .handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT,
@@ -1756,7 +1756,7 @@ gdk_display_create_vulkan_device (GdkDisplay  *display,
       GdkVulkanFeatures features, device_features;
       uint32_t n_queue_props;
 
-      device_features = physical_device_check_features (devices[i]);
+      device_features = physical_device_check_features (display, devices[i]);
 
       features = device_features & ~skip_features;
 
@@ -1874,6 +1874,18 @@ gdk_display_create_vulkan_device (GdkDisplay  *display,
               vkGetDeviceQueue(display->vk_device, j, 0, &display->vk_queue);
               display->vk_queue_family_index = j;
               display->vulkan_features = features;
+
+              /* Device-level Vulkan 1.1 functions: resolved via vkGetDeviceProcAddr
+               * for the same reason as the instance-level ones (not link-referenceable
+               * on Android below API 28). Only reached on a >=1.1 device. */
+              display->vkGetImageMemoryRequirements2 = (PFN_vkGetImageMemoryRequirements2)
+                  vkGetDeviceProcAddr (display->vk_device, "vkGetImageMemoryRequirements2");
+              display->vkBindImageMemory2 = (PFN_vkBindImageMemory2)
+                  vkGetDeviceProcAddr (display->vk_device, "vkBindImageMemory2");
+              display->vkCreateSamplerYcbcrConversion = (PFN_vkCreateSamplerYcbcrConversion)
+                  vkGetDeviceProcAddr (display->vk_device, "vkCreateSamplerYcbcrConversion");
+              display->vkDestroySamplerYcbcrConversion = (PFN_vkDestroySamplerYcbcrConversion)
+                  vkGetDeviceProcAddr (display->vk_device, "vkDestroySamplerYcbcrConversion");
 
               GDK_DISPLAY_DEBUG (display, VULKAN, "Enabled features (use GDK_VULKAN_DISABLE env var to disable):");
               for (i = 0; i < G_N_ELEMENTS (gdk_vulkan_feature_keys); i++)
@@ -2021,6 +2033,34 @@ gdk_display_create_vulkan_instance (GdkDisplay  *display,
       return FALSE;
     }
 
+  /* Resolve the Vulkan 1.1 instance-level functions at runtime rather than linking
+   * them directly: on Android they are only exported by libvulkan from API 28, so a
+   * minSdk-26 build cannot reference them at link time. A Vulkan 1.0 loader returns
+   * NULL for the 1.1 core names — treat that as "no usable Vulkan" and fall back to
+   * the GL renderer instead of crashing later when one of them is called. */
+  display->vkGetPhysicalDeviceFeatures2 = (PFN_vkGetPhysicalDeviceFeatures2)
+      vkGetInstanceProcAddr (display->vk_instance, "vkGetPhysicalDeviceFeatures2");
+  display->vkGetPhysicalDeviceFormatProperties2 = (PFN_vkGetPhysicalDeviceFormatProperties2)
+      vkGetInstanceProcAddr (display->vk_instance, "vkGetPhysicalDeviceFormatProperties2");
+  display->vkGetPhysicalDeviceExternalSemaphoreProperties = (PFN_vkGetPhysicalDeviceExternalSemaphoreProperties)
+      vkGetInstanceProcAddr (display->vk_instance, "vkGetPhysicalDeviceExternalSemaphoreProperties");
+  display->vkGetPhysicalDeviceProperties2 = (PFN_vkGetPhysicalDeviceProperties2)
+      vkGetInstanceProcAddr (display->vk_instance, "vkGetPhysicalDeviceProperties2");
+  display->vkGetPhysicalDeviceImageFormatProperties2 = (PFN_vkGetPhysicalDeviceImageFormatProperties2)
+      vkGetInstanceProcAddr (display->vk_instance, "vkGetPhysicalDeviceImageFormatProperties2");
+  if (display->vkGetPhysicalDeviceFeatures2 == NULL ||
+      display->vkGetPhysicalDeviceFormatProperties2 == NULL ||
+      display->vkGetPhysicalDeviceExternalSemaphoreProperties == NULL ||
+      display->vkGetPhysicalDeviceProperties2 == NULL ||
+      display->vkGetPhysicalDeviceImageFormatProperties2 == NULL)
+    {
+      g_set_error_literal (error, GDK_VULKAN_ERROR, GDK_VULKAN_ERROR_UNSUPPORTED,
+                           "Vulkan 1.1 instance functions are unavailable (loader is 1.0)");
+      vkDestroyInstance (display->vk_instance, NULL);
+      display->vk_instance = VK_NULL_HANDLE;
+      return FALSE;
+    }
+
   if (have_debug_report)
     {
       PFN_vkCreateDebugReportCallbackEXT vkCreateDebugReportCallbackEXT;
@@ -2153,7 +2193,7 @@ gdk_vulkan_context_add_dmabuf_format (GdkDisplay              *display,
     return;
 
   modifier_props.drmFormatModifierCount = G_N_ELEMENTS (modifier_list);
-  vkGetPhysicalDeviceFormatProperties2 (display->vk_physical_device,
+  display->vkGetPhysicalDeviceFormatProperties2 (display->vk_physical_device,
                                         vk_format,
                                         &props);
   g_warn_if_fail (modifier_props.drmFormatModifierCount < G_N_ELEMENTS (modifier_list));

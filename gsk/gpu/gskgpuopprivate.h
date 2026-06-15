@@ -47,6 +47,7 @@ struct _GskVulkanCommandState
   GskGpuImage *current_images[2];
   GskGpuSampler current_samplers[2];
   GskGpuImage *clip_mask;
+  VkDescriptorSet globals_descriptor_set;
 };
 #endif
 

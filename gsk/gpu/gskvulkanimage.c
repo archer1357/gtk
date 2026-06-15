@@ -141,7 +141,7 @@ gsk_vulkan_device_get_format_features (GskVulkanDevice   *device,
     .sType = VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_2,
     .pNext = (tiling != VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT) ? NULL : &drm_properties
   };
-  vkGetPhysicalDeviceFormatProperties2 (vk_phys_device,
+  gsk_gpu_device_get_display (GSK_GPU_DEVICE (device))->vkGetPhysicalDeviceFormatProperties2 (vk_phys_device,
                                         format,
                                         &properties);
 
@@ -215,7 +215,7 @@ gsk_vulkan_device_supports_format (GskVulkanDevice   *device,
   image_properties = (VkImageFormatProperties2) {
     .sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2,
   };
-  res = vkGetPhysicalDeviceImageFormatProperties2 (vk_phys_device,
+  res = gsk_gpu_device_get_display (GSK_GPU_DEVICE (device))->vkGetPhysicalDeviceImageFormatProperties2 (vk_phys_device,
                                                    &(VkPhysicalDeviceImageFormatInfo2) {
                                                      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2,
                                                      .format = format,
@@ -804,7 +804,7 @@ gsk_vulkan_device_check_dmabuf_format (GskVulkanDevice          *device,
 
   vk_phys_device = gsk_vulkan_device_get_vk_physical_device (device);
 
-  vkGetPhysicalDeviceFormatProperties2 (vk_phys_device,
+  gsk_gpu_device_get_display (GSK_GPU_DEVICE (device))->vkGetPhysicalDeviceFormatProperties2 (vk_phys_device,
                                         vk_format,
                                         &properties);
 
@@ -818,7 +818,7 @@ gsk_vulkan_device_check_dmabuf_format (GskVulkanDevice          *device,
       image_properties = (VkImageFormatProperties2) {
         .sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2,
       };
-      res = vkGetPhysicalDeviceImageFormatProperties2 (vk_phys_device,
+      res = gsk_gpu_device_get_display (GSK_GPU_DEVICE (device))->vkGetPhysicalDeviceImageFormatProperties2 (vk_phys_device,
                                                        &(VkPhysicalDeviceImageFormatInfo2) {
                                                          .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2,
                                                          .format = vk_format,
@@ -1289,7 +1289,7 @@ gsk_vulkan_image_new_for_dmabuf (GskVulkanDevice *device,
                                                  fd,
                                                  &fd_props);
 
-  vkGetImageMemoryRequirements2 (vk_device,
+  gsk_gpu_device_get_display (GSK_GPU_DEVICE (device))->vkGetImageMemoryRequirements2 (vk_device,
                                  &(VkImageMemoryRequirementsInfo2) {
                                      .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_REQUIREMENTS_INFO_2,
                                      .image = self->vk_image,
@@ -1357,7 +1357,7 @@ gsk_vulkan_image_new_for_dmabuf (GskVulkanDevice *device,
       return NULL;
     }
 
-  GSK_VK_CHECK (vkBindImageMemory2, gsk_vulkan_device_get_vk_device (self->device),
+  GSK_VK_CHECK (gsk_gpu_device_get_display (GSK_GPU_DEVICE (self->device))->vkBindImageMemory2, gsk_vulkan_device_get_vk_device (self->device),
                                     1,
                                     &(VkBindImageMemoryInfo) {
                                         .sType = VK_STRUCTURE_TYPE_BIND_IMAGE_MEMORY_INFO,
@@ -1398,7 +1398,7 @@ gsk_vulkan_image_get_n_planes (GskVulkanImage *self,
   };
   gsize i;
 
-  vkGetPhysicalDeviceFormatProperties2 (gsk_vulkan_device_get_vk_physical_device (self->device),
+  gsk_gpu_device_get_display (GSK_GPU_DEVICE (self->device))->vkGetPhysicalDeviceFormatProperties2 (gsk_vulkan_device_get_vk_physical_device (self->device),
                                         self->vk_format,
                                         &properties);
   
@@ -1653,7 +1653,7 @@ gsk_vulkan_image_new_for_d3d12resource (GskVulkanDevice *device,
       return NULL;
     }
 
-  vkGetImageMemoryRequirements2 (vk_device,
+  gsk_gpu_device_get_display (GSK_GPU_DEVICE (device))->vkGetImageMemoryRequirements2 (vk_device,
                                  &(VkImageMemoryRequirementsInfo2) {
                                      .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_REQUIREMENTS_INFO_2,
                                      .image = self->vk_image,
@@ -1695,7 +1695,7 @@ gsk_vulkan_image_new_for_d3d12resource (GskVulkanDevice *device,
                                   NULL,
                                   &self->allocation.vk_memory);
 
-  GSK_VK_CHECK (vkBindImageMemory2, gsk_vulkan_device_get_vk_device (self->device),
+  GSK_VK_CHECK (gsk_gpu_device_get_display (GSK_GPU_DEVICE (self->device))->vkBindImageMemory2, gsk_vulkan_device_get_vk_device (self->device),
                                     1,
                                     &(VkBindImageMemoryInfo) {
                                         .sType = VK_STRUCTURE_TYPE_BIND_IMAGE_MEMORY_INFO,
