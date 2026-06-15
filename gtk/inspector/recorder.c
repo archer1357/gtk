@@ -50,6 +50,7 @@
 #include <gsk/gskcolormatrixnodeprivate.h>
 #include <gsk/gskcolornodeprivate.h>
 #include <gsk/gskcomponenttransfernodeprivate.h>
+#include <gsk/gskconvolutionnodeprivate.h>
 #include <gsk/gskcopypasteutilsprivate.h>
 #include <gsk/gskdisplacementnodeprivate.h>
 #include <gsk/gskinsetshadownodeprivate.h>
@@ -366,6 +367,8 @@ node_type_name (GskRenderNodeType type)
       return "Arithmetic";
     case GSK_TURBULENCE_NODE:
       return "Turbulence";
+    case GSK_CONVOLUTION_NODE:
+      return "Convolution";
     }
 }
 
@@ -411,6 +414,7 @@ node_name (GskRenderNode *node)
     case GSK_DISPLACEMENT_NODE:
     case GSK_ARITHMETIC_NODE:
     case GSK_TURBULENCE_NODE:
+    case GSK_CONVOLUTION_NODE:
       return g_strdup (node_type_name (gsk_render_node_get_node_type (node)));
 
     case GSK_DEBUG_NODE:
@@ -1724,6 +1728,41 @@ G_GNUC_END_IGNORE_DEPRECATIONS
 
         add_text_row (store, "Noise Type", "%s", noise_types[gsk_turbulence_node_get_noise_type (node)]);
         add_boolean_row (store, "Stitch Tiles", gsk_turbulence_node_get_stitch_tiles (node));
+      }
+      break;
+
+    case GSK_CONVOLUTION_NODE:
+      {
+        const char *repeat[] = { "None", "Pad", "Repeat", "Reflect" };
+        const GskConvolution *convolution = gsk_convolution_node_get_convolution (node);
+        const size_t *order = gsk_convolution_get_order (convolution);
+        const float *kernel = gsk_convolution_get_kernel (convolution);
+        const size_t *anchor = gsk_convolution_get_anchor (convolution);
+        const graphene_size_t *kl = gsk_convolution_node_get_kernel_unit_length (node);
+        GString *s = g_string_new ("");
+
+        add_text_row (store, "Repeat", "%s", repeat[gsk_convolution_node_get_repeat (node)]);
+
+        add_text_row (store, "Order", "%zu x %zu", order[0], order[1]);
+
+        for (unsigned int i = 0; i < order[0] * order[1]; i++)
+          {
+            if (i == 0)
+              ;
+            else if (i % order[0] == 0)
+              g_string_append_c (s, '\n');
+            else
+              g_string_append_c (s, ' ');
+            g_string_append_printf (s, "%.2f", kernel[i]);
+          }
+
+        add_text_row (store, "Kernel", "%s", s->str);
+        g_string_free (s, TRUE);
+        add_text_row (store, "Anchor", "(%zu, %zu)", anchor[0], anchor[1]);
+        add_text_row (store, "Kernel Unit Length", "%f %f", kl->width, kl->height);
+        add_text_row (store, "Divisor", "%g", gsk_convolution_node_get_divisor (node));
+        add_text_row (store, "Bias", "%g", gsk_convolution_node_get_bias (node));
+        add_boolean_row (store, "Preserve Alpha", gsk_convolution_node_get_preserve_alpha (node));
       }
       break;
 
