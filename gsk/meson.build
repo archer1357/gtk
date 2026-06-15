@@ -8,6 +8,8 @@ gsk_public_sources = files([
   'gskclipnode.c',
   'gskcolormatrixnode.c',
   'gskcolornode.c',
+  'gskconvolution.c',
+  'gskconvolutionnode.c',
   'gskcomponenttransfer.c',
   'gskcomponenttransfernode.c',
   'gskcompositenode.c',

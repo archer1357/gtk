@@ -678,6 +678,7 @@ visit_node (GskOffload    *self,
     case GSK_COMPOSITE_NODE:
     case GSK_DISPLACEMENT_NODE:
     case GSK_ARITHMETIC_NODE:
+    case GSK_CONVOLUTION_NODE:
       /* cannot offload */
       {
         const char *was_impossible = self->offload_impossible;
