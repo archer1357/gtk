@@ -38,21 +38,15 @@ gtk_at_spi_emit_children_changed (GDBusConnection         *connection,
                                   int                      idx,
                                   GVariant                *child_ref);
 
-void
-gtk_at_spi_translate_coordinates_to_accessible (GtkAccessible  *accessible,
-                                                AtspiCoordType  coordtype,
-                                                int             xi,
-                                                int             yi,
-                                                int            *xo,
-                                                int            *yo);
+gboolean
+gtk_at_spi_transform_atspi_to_parent (GtkAccessible  *accessible,
+                                      AtspiCoordType  coordtype,
+                                      graphene_matrix_t *transform);
 
 
-void
-gtk_at_spi_translate_coordinates_from_accessible (GtkAccessible  *accessible,
-                                                  AtspiCoordType  coordtype,
-                                                  int             xi,
-                                                  int             yi,
-                                                  int            *xo,
-                                                  int            *yo);
+gboolean
+gtk_at_spi_transform_parent_to_atspi (GtkAccessible  *accessible,
+                                      AtspiCoordType  coordtype,
+                                      graphene_matrix_t *transform);
 
 G_END_DECLS

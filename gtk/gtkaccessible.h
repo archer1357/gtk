@@ -27,6 +27,8 @@
 #include <glib-object.h>
 #include <gtk/gtktypes.h>
 #include <gtk/gtkenums.h>
+#include <graphene.h>
+#include <gsk/gsktypes.h>
 
 G_BEGIN_DECLS
 
@@ -164,6 +166,25 @@ struct _GtkAccessibleInterface
    * Since: 4.22
    */
   char * (* get_accessible_id) (GtkAccessible *self);
+
+  /**
+   * GtkAccessibleIface::get_root_surface_transform:
+   * @self: an accessible object
+   * @out_transform: (out caller-allocates): location to
+   *   store the transformation
+   *
+   * Calculates the transformation that converts coordinates from this
+   * Accessible's coordinate space into the coordinate space of the root
+   * surface (not widget).
+   *
+   * This method can fail if a singular transformation was applied or if
+   * the root cannot be found.
+   *
+   * Returns: true if the matrix was populated, false otherwise
+   *
+   * Since: TODO
+   */
+  gboolean (* get_root_surface_transform) (GtkAccessible *self, graphene_matrix_t *out_transform);
 };
 
 /**
@@ -209,6 +230,10 @@ gboolean gtk_accessible_get_bounds (GtkAccessible *self,
 
 GDK_AVAILABLE_IN_4_22
 char * gtk_accessible_get_accessible_id (GtkAccessible *self);
+
+GDK_AVAILABLE_IN_4_22 // TODO
+gboolean gtk_accessible_get_root_surface_transform (GtkAccessible *self, graphene_matrix_t *transform_out);
+
 
 GDK_AVAILABLE_IN_ALL
 GtkAccessibleRole gtk_accessible_get_accessible_role (GtkAccessible *self);
@@ -283,5 +308,9 @@ void gtk_accessible_announce (GtkAccessible                     *self,
 GDK_AVAILABLE_IN_4_18
 void gtk_accessible_update_platform_state (GtkAccessible              *self,
                                            GtkAccessiblePlatformState  state);
+
+GDK_AVAILABLE_IN_4_18 // TODO
+gboolean gtk_accessible_default_get_root_surface_transform (GtkAccessible     *self,
+                                                   graphene_matrix_t *out_transform);
 
 G_END_DECLS
