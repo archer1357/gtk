@@ -188,6 +188,7 @@ svg_numbers_new1 (double value)
     { { &SVG_NUMBERS_CLASS, 0 }, .n_values = 1, .values[0] = { .unit = SVG_UNIT_NUMBER, .value = 0 } },
     { { &SVG_NUMBERS_CLASS, 0 }, .n_values = 1, .values[0] = { .unit = SVG_UNIT_NUMBER, .value = 1 } },
     { { &SVG_NUMBERS_CLASS, 0 }, .n_values = 1, .values[0] = { .unit = SVG_UNIT_NUMBER, .value = 2 } },
+    { { &SVG_NUMBERS_CLASS, 0 }, .n_values = 1, .values[0] = { .unit = SVG_UNIT_NUMBER, .value = 3 } },
   };
   SvgNumbers *p;
 

@@ -188,13 +188,17 @@ typedef enum
   EDGE_MODE_NONE,
 } EdgeMode;
 
-
 typedef enum
 {
   STITCH_NO_STITCH,
   STITCH_STITCH,
 } StitchTiles;
 
+typedef enum
+{
+  PRESERVE_ALPHA_FALSE,
+  PRESERVE_ALPHA_TRUE,
+} PreserveAlpha;
 
 typedef enum
 {

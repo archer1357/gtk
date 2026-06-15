@@ -50,6 +50,7 @@ test_data = [
   'dashes2.svg',
   'dep-cycle.svg',
   'ellipse.svg',
+  'feConvolveMatrix-all-attrs.svg',
   'feTurbulence-basic.svg',
   'feTurbulence-all-attrs.svg',
   'filter-functions.svg',

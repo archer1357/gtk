@@ -1,0 +1,28 @@
+<svg width='100' height='100'>
+
+  <defs>
+    <filter id='filter'>
+      <feConvolveMatrix
+        x='5'
+        y='5'
+        width='90'
+        height='90'
+        in='SourceAlpha'
+        order='3 2'
+        kernelMatrix='0.1 0.2 0.3  0.3 0.2 0.1'
+        divisor='1.5'
+        bias='0.5'
+        targetX='1'
+        targetY='1'
+        edgeMode='wrap'
+        kernelUnitLength='0.4 0.5'
+        preserveAlpha='false'
+        result='noise'/>
+    </filter>
+  </defs>
+
+  <rect
+        x='10' y='10' width='80' height='80'
+        filter='url(#filter)'>
+  </rect>
+</svg>

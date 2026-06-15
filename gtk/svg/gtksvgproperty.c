@@ -1029,6 +1029,11 @@ static SvgPropertyInfo shape_attrs[] = {
     .applies_to = BIT (SVG_ELEMENT_FILTER),
     .parse_value = parse_any_length,
   },
+  [SVG_PROPERTY_FE_KERNEL_UNIT_LENGTH] = {
+    .flags = SVG_PROPERTY_NO_CSS,
+    .applies_to = BIT (SVG_ELEMENT_FILTER),
+    .parse_value = parse_number_optional_number,
+  },
   [SVG_PROPERTY_FE_BLUR_EDGE_MODE] = {
     .flags = SVG_PROPERTY_IS_DISCRETE | SVG_PROPERTY_NO_CSS,
     .applies_to = BIT (SVG_ELEMENT_FILTER),
@@ -1163,6 +1168,46 @@ static SvgPropertyInfo shape_attrs[] = {
     .flags = SVG_PROPERTY_IS_DISCRETE | SVG_PROPERTY_NO_CSS,
     .applies_to = BIT (SVG_ELEMENT_FILTER),
     .parse_value = svg_stitch_tiles_parse,
+  },
+  [SVG_PROPERTY_FE_CONVOLVE_ORDER] = {
+    .flags = SVG_PROPERTY_NO_CSS,
+    .applies_to = BIT (SVG_ELEMENT_FILTER),
+    .parse_value = parse_number_optional_number,
+  },
+  [SVG_PROPERTY_FE_CONVOLVE_KERNEL_MATRIX] = {
+    .flags = SVG_PROPERTY_NO_CSS,
+    .applies_to = BIT (SVG_ELEMENT_FILTER),
+    .parse_value = svg_numbers_parse,
+  },
+  [SVG_PROPERTY_FE_CONVOLVE_DIVISOR] = {
+    .flags = SVG_PROPERTY_NO_CSS,
+    .applies_to = BIT (SVG_ELEMENT_FILTER),
+    .parse_value = parse_any_number,
+  },
+  [SVG_PROPERTY_FE_CONVOLVE_BIAS] = {
+    .flags = SVG_PROPERTY_NO_CSS,
+    .applies_to = BIT (SVG_ELEMENT_FILTER),
+    .parse_value = parse_any_number,
+  },
+  [SVG_PROPERTY_FE_CONVOLVE_TARGET_X] = {
+    .flags = SVG_PROPERTY_NO_CSS,
+    .applies_to = BIT (SVG_ELEMENT_FILTER),
+    .parse_value = parse_integer,
+  },
+  [SVG_PROPERTY_FE_CONVOLVE_TARGET_Y] = {
+    .flags = SVG_PROPERTY_NO_CSS,
+    .applies_to = BIT (SVG_ELEMENT_FILTER),
+    .parse_value = parse_integer,
+  },
+  [SVG_PROPERTY_FE_CONVOLVE_EDGE_MODE] = {
+    .flags = SVG_PROPERTY_IS_DISCRETE | SVG_PROPERTY_NO_CSS,
+    .applies_to = BIT (SVG_ELEMENT_FILTER),
+    .parse_value = svg_edge_mode_parse,
+  },
+  [SVG_PROPERTY_FE_CONVOLVE_PRESERVE_ALPHA] = {
+    .flags = SVG_PROPERTY_IS_DISCRETE | SVG_PROPERTY_NO_CSS,
+    .applies_to = BIT (SVG_ELEMENT_FILTER),
+    .parse_value = svg_preserve_alpha_parse,
   },
 };
 
@@ -1312,6 +1357,7 @@ shape_attrs_init_default_values (void)
   shape_attrs[SVG_PROPERTY_FE_COMPOSITE_K4].initial_value = svg_number_new (0);
   shape_attrs[SVG_PROPERTY_FE_DX].initial_value = svg_number_new (0);
   shape_attrs[SVG_PROPERTY_FE_DY].initial_value = svg_number_new (0);
+  shape_attrs[SVG_PROPERTY_FE_KERNEL_UNIT_LENGTH].initial_value = svg_numbers_new1 (0);
   shape_attrs[SVG_PROPERTY_FE_DISPLACEMENT_SCALE].initial_value = svg_number_new (1);
   shape_attrs[SVG_PROPERTY_FE_DISPLACEMENT_X].initial_value = svg_rgba_channel_new (GDK_COLOR_CHANNEL_ALPHA);
   shape_attrs[SVG_PROPERTY_FE_DISPLACEMENT_Y].initial_value = svg_rgba_channel_new (GDK_COLOR_CHANNEL_ALPHA);
@@ -1329,6 +1375,14 @@ shape_attrs_init_default_values (void)
   shape_attrs[SVG_PROPERTY_FE_TURBULENCE_SEED].initial_value = svg_number_new (0);
   shape_attrs[SVG_PROPERTY_FE_TURBULENCE_TYPE].initial_value = svg_turbulence_type_new (TURBULENCE_TYPE_TURBULENCE);
   shape_attrs[SVG_PROPERTY_FE_TURBULENCE_STITCH_TILES].initial_value = svg_stitch_tiles_new (STITCH_NO_STITCH);
+  shape_attrs[SVG_PROPERTY_FE_CONVOLVE_ORDER].initial_value = svg_numbers_new1 (3);
+  shape_attrs[SVG_PROPERTY_FE_CONVOLVE_KERNEL_MATRIX].initial_value = svg_numbers_new_none ();
+  shape_attrs[SVG_PROPERTY_FE_CONVOLVE_DIVISOR].initial_value = svg_number_new (0);
+  shape_attrs[SVG_PROPERTY_FE_CONVOLVE_BIAS].initial_value = svg_number_new (0);
+  shape_attrs[SVG_PROPERTY_FE_CONVOLVE_TARGET_X].initial_value = svg_number_new (-1);
+  shape_attrs[SVG_PROPERTY_FE_CONVOLVE_TARGET_Y].initial_value = svg_number_new (-1);
+  shape_attrs[SVG_PROPERTY_FE_CONVOLVE_EDGE_MODE].initial_value = svg_edge_mode_new (EDGE_MODE_DUPLICATE);
+  shape_attrs[SVG_PROPERTY_FE_CONVOLVE_PRESERVE_ALPHA].initial_value = svg_preserve_alpha_new (PRESERVE_ALPHA_FALSE);
 
   /* We require initial values to immortal for thread-safety
    * reasons. since they are the only objects in the SVG code
@@ -1420,7 +1474,7 @@ typedef struct {
    BIT (SVG_FILTER_COLOR_MATRIX) | BIT (SVG_FILTER_COMPOSITE) | BIT (SVG_FILTER_OFFSET) | \
    BIT (SVG_FILTER_DISPLACEMENT) | BIT (SVG_FILTER_TILE) | BIT (SVG_FILTER_IMAGE) | \
    BIT (SVG_FILTER_MERGE) | BIT (SVG_FILTER_COMPONENT_TRANSFER) | BIT (SVG_FILTER_DROPSHADOW) | \
-   BIT (SVG_FILTER_TURBULENCE))
+   BIT (SVG_FILTER_TURBULENCE) | BIT (SVG_FILTER_CONVOLVE_MATRIX))
 
 #define FILTER_FUNCS \
   (BIT (SVG_FILTER_FUNC_R) | BIT (SVG_FILTER_FUNC_G) | BIT (SVG_FILTER_FUNC_B) | BIT (SVG_FILTER_FUNC_A))
@@ -1549,6 +1603,7 @@ static SvgPropertyLookup shape_attr_lookups[] = {
   { "stdDeviation", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_BLUR) | BIT (SVG_FILTER_DROPSHADOW), SVG_PROPERTY_FE_STD_DEV },
   { "dx", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_OFFSET) | BIT (SVG_FILTER_DROPSHADOW), SVG_PROPERTY_FE_DX },
   { "dy", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_OFFSET) | BIT (SVG_FILTER_DROPSHADOW), SVG_PROPERTY_FE_DY },
+  { "kernelUnitLength", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_CONVOLVE_MATRIX), SVG_PROPERTY_FE_KERNEL_UNIT_LENGTH },
   { "edgeMode", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_BLUR), SVG_PROPERTY_FE_BLUR_EDGE_MODE },
   { "mode", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_BLEND), SVG_PROPERTY_FE_BLEND_MODE },
   { "no-composite", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_BLEND), SVG_PROPERTY_FE_BLEND_COMPOSITE },
@@ -1577,6 +1632,14 @@ static SvgPropertyLookup shape_attr_lookups[] = {
   { "seed", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_TURBULENCE), SVG_PROPERTY_FE_TURBULENCE_SEED },
   { "type", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_TURBULENCE), SVG_PROPERTY_FE_TURBULENCE_TYPE },
   { "stitchTiles", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_TURBULENCE), SVG_PROPERTY_FE_TURBULENCE_STITCH_TILES },
+  { "order", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_CONVOLVE_MATRIX), SVG_PROPERTY_FE_CONVOLVE_ORDER },
+  { "kernelMatrix", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_CONVOLVE_MATRIX), SVG_PROPERTY_FE_CONVOLVE_KERNEL_MATRIX },
+  { "divisor", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_CONVOLVE_MATRIX), SVG_PROPERTY_FE_CONVOLVE_DIVISOR },
+  { "bias", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_CONVOLVE_MATRIX), SVG_PROPERTY_FE_CONVOLVE_BIAS },
+  { "targetX", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_CONVOLVE_MATRIX), SVG_PROPERTY_FE_CONVOLVE_TARGET_X },
+  { "targetY", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_CONVOLVE_MATRIX), SVG_PROPERTY_FE_CONVOLVE_TARGET_Y },
+  { "edgeMode", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_CONVOLVE_MATRIX), SVG_PROPERTY_FE_CONVOLVE_EDGE_MODE },
+  { "preserveAlpha", BIT (SVG_ELEMENT_FILTER), BIT (SVG_FILTER_CONVOLVE_MATRIX), SVG_PROPERTY_FE_CONVOLVE_PRESERVE_ALPHA },
 };
 
 gboolean
