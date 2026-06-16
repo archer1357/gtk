@@ -232,7 +232,7 @@ gdk_android_seat_get_device_tool (GdkAndroidSeat *self, gint32 tool_type)
 
 gboolean
 gdk_android_seat_normalize_range (JNIEnv *env, jobject device,
-                                  const AInputEvent *event, size_t pointer_index,
+                                  const GdkAndroidInputEvent *event, size_t pointer_index,
                                   guint32 mask,
                                   gfloat from, gfloat to,
                                   gdouble *out)
@@ -252,7 +252,7 @@ gdk_android_seat_normalize_range (JNIEnv *env, jobject device,
   gfloat max = (*env)->CallFloatMethod (env,
                                         axis,
                                         gdk_android_get_java_cache ()->a_motion_range.get_max);
-  gfloat value = AMotionEvent_getAxisValue (event, mask, pointer_index);
+  gfloat value = gdk_android_motion_get_axis_value (event, mask, pointer_index);
 
   // $v_\text{new}=from+\frac{(v-min)*(to-from)}{max-min}$
   *out = from + ((value - min) * (to - from)) / (max - min);
@@ -260,18 +260,18 @@ gdk_android_seat_normalize_range (JNIEnv *env, jobject device,
 }
 
 gdouble *
-gdk_android_seat_create_axes_from_motion_event (const AInputEvent *event, size_t pointer_index)
+gdk_android_seat_create_axes_from_motion_event (const GdkAndroidInputEvent *event, size_t pointer_index)
 {
   gdouble axes[GDK_AXIS_LAST] = { 0 };
-  axes[0] = AMotionEvent_getX (event, pointer_index);
-  axes[1] = AMotionEvent_getY (event, pointer_index);
+  axes[0] = gdk_android_motion_get_x (event, pointer_index);
+  axes[1] = gdk_android_motion_get_y (event, pointer_index);
 
   JNIEnv *env = gdk_android_get_env ();
   (*env)->PushLocalFrame (env, 1);
   jobject device = (*env)->CallStaticObjectMethod (env,
                                                    gdk_android_get_java_cache ()->a_input_device.klass,
                                                    gdk_android_get_java_cache ()->a_input_device.get_device_from_id,
-                                                   AInputEvent_getDeviceId (event));
+                                                   gdk_android_input_get_device_id (event));
   if (device)
     {
       // The values from the from/to parameters are from the switch statement in

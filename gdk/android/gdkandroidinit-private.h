@@ -361,7 +361,32 @@ typedef struct
   {
     jclass klass;
     jmethodID get_device;
+    jmethodID get_source;
+    jmethodID get_device_id;
   } a_input_event;
+  struct
+  {
+    jclass klass;
+    jmethodID get_action;
+    jmethodID get_pointer_count;
+    jmethodID get_pointer_id;
+    jmethodID get_x;
+    jmethodID get_y;
+    jmethodID get_tool_type;
+    jmethodID get_button_state;
+    jmethodID get_meta_state;
+    jmethodID get_event_time;
+    jmethodID get_down_time;
+    jmethodID get_axis_value;
+  } a_motion_event;
+  struct
+  {
+    jclass klass;
+    jmethodID get_action;
+    jmethodID get_meta_state;
+    jmethodID get_key_code;
+    jmethodID get_event_time;
+  } a_key_event;
   struct
   {
     jclass klass;
