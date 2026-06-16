@@ -48,6 +48,18 @@ find_first_accessible_non_socket (GtkAccessible *accessible)
   return NULL;
 }
 
+/**
+ *
+ * accessible_at_point:
+ * @parent the place to start
+ * @x the grandparent-relative coordinates
+ * @y the grandparent-relative coordinates
+ * @children_only whether to disallow returning the parent of the search if no
+ *   children matched. Grandchildren etc are allowed either way.
+ *
+ * Coordinates are relative to the parent of the "parent" parameter, to match
+ * the at-spi protocol.
+ */
 static GtkAccessible *
 accessible_at_point (GtkAccessible *parent,
                      int            x,
@@ -55,6 +67,8 @@ accessible_at_point (GtkAccessible *parent,
                      bool           children_only)
 {
   GtkAccessible *result = NULL;
+  graphene_point_t window_point;
+  graphene_point_t parent_point;
   int px, py, width, height;
 
   if (!gtk_accessible_get_bounds (parent, &px, &py, &width, &height))
@@ -63,11 +77,37 @@ accessible_at_point (GtkAccessible *parent,
   if (!children_only && x >= px && x <= px + width && y >= py && y <= py + height)
     result = parent;
 
+  // convert point from grandparent to parent coordinates, ready to pass to children as their grandparent
+  GtkAccessible *grandparent = gtk_accessible_get_accessible_parent (parent);
+  if (grandparent != NULL)
+    {
+      graphene_matrix_t grandparent_transform;
+      if (!gtk_accessible_get_root_surface_transform (grandparent, &grandparent_transform))
+        {
+          return NULL;
+        }
+      graphene_matrix_transform_point (&grandparent_transform, &GRAPHENE_POINT_INIT (x, y), &window_point);
+
+      graphene_matrix_t inverse_parent_transform;
+      if (!gtk_accessible_get_root_surface_transform (parent, &inverse_parent_transform))
+        {
+          return NULL;
+        }
+      graphene_matrix_inverse (&inverse_parent_transform, &inverse_parent_transform);
+      graphene_matrix_transform_point (&inverse_parent_transform, &window_point, &parent_point);
+
+      x = roundf(parent_point.x);
+      y = roundf(parent_point.y);
+    }
+
+  // now we only use about parent-relative coords which are stored in x, y
+
+  // FIXME: this doesn't check z-order or hitboxes, it just assumes first-paint-first
   for (GtkAccessible *child = gtk_accessible_get_first_accessible_child (parent);
        child != NULL;
        child = gtk_accessible_get_next_accessible_sibling (child))
     {
-      GtkAccessible *found = accessible_at_point (child, x - px, y - py, FALSE);
+      GtkAccessible *found = accessible_at_point (child, x, y, FALSE);
       g_object_unref (child);
       if (found)
         result = found;
@@ -101,11 +141,14 @@ component_handle_method (GDBusConnection       *connection,
 
       g_variant_get (parameters, "(iiu)", &x, &y, &coordtype);
 
-      gtk_at_spi_translate_coordinates_to_accessible (accessible, coordtype, x, y, &x, &y);
+      graphene_matrix_t transform;
+      gtk_at_spi_transform_atspi_to_parent (accessible, coordtype, &transform);
+      graphene_point_t point;
+      graphene_matrix_transform_point (&transform, &GRAPHENE_POINT_INIT (x, y), &point);
 
       if (gtk_accessible_get_bounds (accessible, &bounds_x, &bounds_y, &width, &height))
-        ret = x >= 0 && x <= bounds_x && y >= 0 && y <= bounds_y;
-      else
+        ret = (int)roundf(point.x) >= bounds_x && (int)roundf(point.x) <= bounds_x + width && (int)roundf(point.y) >= bounds_y && (int)roundf(point.y) <= bounds_y + height;
+       else
         ret = FALSE;
 
       g_dbus_method_invocation_return_value (invocation, g_variant_new ("(b)", ret));
@@ -117,9 +160,13 @@ component_handle_method (GDBusConnection       *connection,
       GtkAccessible *child;
 
       g_variant_get (parameters, "(iiu)", &x, &y, &coordtype);
-      gtk_at_spi_translate_coordinates_to_accessible (accessible, coordtype, x, y, &x, &y);
 
-      child = accessible_at_point (accessible, x, y, TRUE);
+      graphene_matrix_t transform;
+      gtk_at_spi_transform_atspi_to_parent (accessible, coordtype, &transform);
+      graphene_point_t point;
+      graphene_matrix_transform_point (&transform, &GRAPHENE_POINT_INIT (x, y), &point);
+
+      child = accessible_at_point (accessible, point.x, point.y, TRUE);
       if (!child)
         {
           g_dbus_method_invocation_return_value (invocation, g_variant_new ("(@(so))", gtk_at_spi_null_ref ()));
@@ -140,34 +187,106 @@ component_handle_method (GDBusConnection       *connection,
   else if (g_strcmp0 (method_name, "GetExtents") == 0)
     {
       AtspiCoordType coordtype;
+      // have to keep using int due to ABI, otherwise floats would make more sense
       int x, y, width, height;
+      graphene_rect_t rect;
 
-      gtk_accessible_get_bounds (accessible, &x, &y, &width, &height);
+      if (!gtk_accessible_get_bounds (accessible, &x, &y, &width, &height))
+        {
+          g_dbus_method_invocation_return_error_literal (invocation,
+                                                         G_DBUS_ERROR,
+                                                         G_DBUS_ERROR_FAILED,
+                                                         "Could not get extents");
+          return;
+      }
 
       g_variant_get (parameters, "(u)", &coordtype);
 
-      gtk_at_spi_translate_coordinates_from_accessible (accessible, coordtype, 0, 0, &x, &y);
+      graphene_matrix_t transform;
+      if (!gtk_at_spi_transform_parent_to_atspi (accessible, coordtype, &transform))
+        {
+          g_dbus_method_invocation_return_error_literal (invocation,
+                                                         G_DBUS_ERROR,
+                                                         G_DBUS_ERROR_FAILED,
+                                                         "Could not transform extents");
+          return;
+        }
+      else
+        {
+          graphene_matrix_transform_bounds (&transform, &GRAPHENE_RECT_INIT (x, y, width, height), &rect);
+        }
 
-      g_dbus_method_invocation_return_value (invocation, g_variant_new ("((iiii))", x, y, width, height));
+      g_dbus_method_invocation_return_value (invocation, g_variant_new ("((iiii))", (int)rect.origin.x, (int)rect.origin.y, (int)rect.size.width, (int)rect.size.height));
     }
   else if (g_strcmp0 (method_name, "GetPosition") == 0)
     {
+      // TODO remove copy pasting
       AtspiCoordType coordtype;
-      int x, y;
+      // have to keep using int due to ABI, otherwise floats would make more sense
+      int x, y, width, height;
+      graphene_rect_t rect;
+
+      if (!gtk_accessible_get_bounds (accessible, &x, &y, &width, &height))
+        {
+          g_dbus_method_invocation_return_error_literal (invocation,
+                                                         G_DBUS_ERROR,
+                                                         G_DBUS_ERROR_FAILED,
+                                                         "Could not get extents");
+          return;
+        }
 
       g_variant_get (parameters, "(u)", &coordtype);
 
-      gtk_at_spi_translate_coordinates_from_accessible (accessible, coordtype, 0, 0, &x, &y);
+      graphene_matrix_t transform;
+      if (!gtk_at_spi_transform_parent_to_atspi (accessible, coordtype, &transform))
+        {
+          g_dbus_method_invocation_return_error_literal (invocation,
+                                                         G_DBUS_ERROR,
+                                                         G_DBUS_ERROR_FAILED,
+                                                         "Could not transform extents");
+          return;
+        }
+      else
+        {
+          graphene_matrix_transform_bounds (&transform, &GRAPHENE_RECT_INIT (x, y, width, height), &rect);
+        }
 
-      g_dbus_method_invocation_return_value (invocation, g_variant_new ("(ii)", x, y));
+      g_dbus_method_invocation_return_value (invocation, g_variant_new ("((ii))", (int)rect.origin.x, (int)rect.origin.y));
     }
   else if (g_strcmp0 (method_name, "GetSize") == 0)
     {
+      // TODO remove copy pasting
+      AtspiCoordType coordtype;
+      // have to keep using int due to ABI, otherwise floats would make more sense
       int x, y, width, height;
+      graphene_rect_t rect;
 
-      gtk_accessible_get_bounds (accessible, &x, &y, &width, &height);
+      if (!gtk_accessible_get_bounds (accessible, &x, &y, &width, &height))
+        {
+          g_dbus_method_invocation_return_error_literal (invocation,
+                                                         G_DBUS_ERROR,
+                                                         G_DBUS_ERROR_FAILED,
+                                                         "Could not get extents");
+          return;
+        }
 
-      g_dbus_method_invocation_return_value (invocation, g_variant_new ("(ii)", width, height));
+      g_variant_get (parameters, "(u)", &coordtype);
+
+      graphene_matrix_t transform;
+      if (!gtk_at_spi_transform_parent_to_atspi (accessible, coordtype, &transform))
+        {
+          g_dbus_method_invocation_return_error_literal (invocation,
+                                                         G_DBUS_ERROR,
+                                                         G_DBUS_ERROR_FAILED,
+                                                         "Could not transform extents");
+          return;
+        }
+      else
+        {
+          graphene_matrix_transform_bounds (&transform, &GRAPHENE_RECT_INIT (x, y, width, height), &rect);
+        }
+
+      g_dbus_method_invocation_return_value (invocation, g_variant_new ("((ii))", (int)rect.size.width, (int)rect.size.height));
     }
   else if (g_strcmp0 (method_name, "GetLayer") == 0)
     {

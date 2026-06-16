@@ -98,6 +98,7 @@ gtk_accessible_default_init (GtkAccessibleInterface *iface)
   g_object_interface_install_property (iface, pspec);
 
   iface->get_accessible_id = gtk_accessible_default_get_accessible_id;
+  iface->get_root_surface_transform = gtk_accessible_default_get_root_surface_transform;
 }
 
 /**
@@ -1304,6 +1305,32 @@ gtk_accessible_get_accessible_id (GtkAccessible *self)
   return GTK_ACCESSIBLE_GET_IFACE (self)->get_accessible_id (self);
 }
 
+/**
+ * GtkAccessibleIface::get_root_surface_transform:
+ * @self: an accessible object
+ * @out_transform: (out caller-allocates): location to
+ *   store the transformation
+ *
+ * Calculates the transformation that converts coordinates from this
+ * Accessible's coordinate space into the coordinate space of the root
+ * surface (not widget).
+ *
+ * This method can fail if a singular transformation was applied or if
+ * the root cannot be found.
+ *
+ * Returns: true if the matrix was populated, false otherwise
+ *
+ * Since: TODO
+ */
+gboolean
+gtk_accessible_get_root_surface_transform (GtkAccessible *self, graphene_matrix_t *transform_out)
+{
+  g_return_val_if_fail (GTK_IS_ACCESSIBLE (self), FALSE);
+  g_return_val_if_fail (transform_out != NULL, FALSE);
+
+  return GTK_ACCESSIBLE_GET_IFACE (self)->get_root_surface_transform (self, transform_out);
+}
+
 struct _GtkAccessibleList
 {
   GList *objects;
@@ -1509,4 +1536,55 @@ gtk_accessible_is_password_text (GtkAccessible *accessible)
       (purpose == GTK_INPUT_PURPOSE_PASSWORD || purpose == GTK_INPUT_PURPOSE_PIN))
     return TRUE;
   return FALSE;
+}
+
+/*< private >
+ * gtk_accessible_default_get_root_surface_transform:
+ * @accessible: an accessible object
+ *
+ * Uses the parent accessible to guesstimate the transformation matrix
+ * from this accessible's coordinate space into the root surface space.
+ *
+ * This method can fail if a singular transformation was applied or if
+ * the root cannot be found.
+ *
+ * Returns: true if the matrix was populated successfully, false otherwise (it may be clobbered)
+ */
+gboolean
+gtk_accessible_default_get_root_surface_transform (GtkAccessible *self, graphene_matrix_t *out_transform)
+{
+  GtkAccessible *parent;
+  int x, y, width, height;
+  GskTransform *transform;
+
+  parent = gtk_accessible_get_accessible_parent(self);
+
+  if (parent == NULL)
+    {
+      // the root should always override this method
+      // (all widgets override this by default)
+      return false;
+    }
+
+  if (!gtk_accessible_get_root_surface_transform(parent, out_transform))
+    {
+      // parent is singular or detached, so this doesn't make sense
+      return FALSE;
+    }
+
+  if (!gtk_accessible_get_bounds (parent, &x, &y, &width, &height))
+    {
+      // don't know where this accessible is anchored, can't do much
+      return FALSE;
+    }
+
+  // translate from our coordinates to parent's coordinates, then apply parent's transformation.
+  transform = gsk_transform_matrix (
+    gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (-x, -y)),
+    out_transform);
+
+  gsk_transform_to_matrix (transform, out_transform);
+  gsk_transform_unref (transform);
+
+  return TRUE;
 }

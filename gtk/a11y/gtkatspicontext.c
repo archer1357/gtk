@@ -1311,9 +1311,15 @@ gtk_at_spi_context_bounds_change (GtkATContext *ctx)
 {
   GtkAtSpiContext *self = GTK_AT_SPI_CONTEXT (ctx);
   GtkAccessible *accessible = gtk_at_context_get_accessible (ctx);
+  graphene_matrix_t transform;
+  graphene_rect_t rect;
   int x, y, width, height;
-  if (gtk_accessible_get_bounds (accessible, &x, &y, &width, &height))
-    emit_bounds_changed (self, x, y, width, height);
+  if (!gtk_accessible_get_bounds (accessible, &x, &y, &width, &height))
+    return;
+  if (!gtk_accessible_get_root_surface_transform (accessible, &transform))
+    return;
+  graphene_matrix_transform_bounds (&transform, &GRAPHENE_RECT_INIT (x, y, width, height), &rect);
+  emit_bounds_changed (self, rect.origin.x, rect.origin.y, rect.size.width, rect.size.height);
 }
 
 static void

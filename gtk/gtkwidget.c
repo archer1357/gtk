@@ -8922,6 +8922,12 @@ gtk_widget_accessible_get_bounds (GtkAccessible *self,
   GtkWidget *parent;
   GtkWidget *bounds_relative_to;
   graphene_rect_t bounds = GRAPHENE_RECT_INIT_ZERO;
+  GtkCssBoxes parent_boxes;
+  graphene_rect_t parent_border_rect;
+  graphene_rect_t parent_content_rect;
+  float xoff = 0;
+  float yoff = 0;
+
 
   widget = GTK_WIDGET (self);
   if (!gtk_widget_get_realized (widget))
@@ -8946,8 +8952,22 @@ gtk_widget_accessible_get_bounds (GtkAccessible *self,
     }
   else
     {
-      *x = floorf (graphene_rect_get_x (&bounds));
-      *y = floorf (graphene_rect_get_y (&bounds));
+      /** gtk_widget_compute_bounds returns a box within the coordinate system of the parent
+        * but the parent may have a border/shadow, so we need to add the difference
+        * between the border rect and the content rect of the parent.
+        * In other words, we transform from the parent's widget coordinate space to the parent's accessible coordinate space
+        */
+      /*gtk_css_boxes_init (&parent_boxes, bounds_relative_to);
+      parent_border_rect = *gtk_css_boxes_get_border_rect (&parent_boxes);
+      parent_content_rect = *gtk_css_boxes_get_content_rect (&parent_boxes);
+      xoff = graphene_rect_get_x (&parent_content_rect) - graphene_rect_get_x (&parent_border_rect);
+      yoff = graphene_rect_get_y (&parent_content_rect) - graphene_rect_get_y (&parent_border_rect);
+
+      g_warning ("Adjusting %p by %f, %f (%f, %f)", widget, xoff, yoff, graphene_rect_get_y (&parent_content_rect), graphene_rect_get_y (&parent_border_rect));
+TODO*/
+      *x = floorf (graphene_rect_get_x (&bounds) + xoff);
+      *y = floorf (graphene_rect_get_y (&bounds) + yoff);
+      // FIXME this has rounding error on the first *x / *y
       *width = ceil (*x + graphene_rect_get_width (&bounds)) - *x;
       *height = ceil (*y + graphene_rect_get_height (&bounds)) - *y;
     }
@@ -8962,6 +8982,46 @@ gtk_widget_accessible_get_accessible_id (GtkAccessible *self)
   return g_strdup (id);
 }
 
+static gboolean
+gtk_widget_accessible_get_root_surface_transform (GtkAccessible *self, graphene_matrix_t *transform_out)
+{
+
+  GtkWidget *widget = GTK_WIDGET (self);
+  if (!gtk_widget_get_realized (widget))
+    return FALSE;
+
+  const GtkWidgetSurfaceTransformData *data = ensure_surface_transform_data (widget);
+
+  // not already being kept live, sync now
+  if (!data->callbacks)
+    sync_widget_surface_transform (widget);
+
+  // detached, singular, etc
+  if (!data->cached_surface_transform_valid)
+    {
+      return FALSE;
+    }
+
+  // copy, as the data matrix is shared
+  graphene_matrix_init_from_matrix (transform_out, &data->cached_surface_transform);
+
+  // for some reason the cached "surface transform" doesn't account for the actual surface transform...
+  GtkNative *root = gtk_widget_get_native (GTK_WIDGET (self));
+
+  //GdkSurface *surface = gtk_native_get_surface (root);
+  //graphene_matrix_init_scale (gdk_surface_get_scale (surface));
+
+
+  graphene_matrix_t surface_transform;
+  double x, y;
+
+  gtk_native_get_surface_transform (root, &x, &y);
+  graphene_matrix_init_translate (&surface_transform, &GRAPHENE_POINT3D_INIT (x, y, 0));
+  graphene_matrix_multiply (&surface_transform, transform_out, transform_out);
+
+  return TRUE;
+}
+
 static void
 gtk_widget_accessible_interface_init (GtkAccessibleInterface *iface)
 {
@@ -8972,6 +9032,7 @@ gtk_widget_accessible_interface_init (GtkAccessibleInterface *iface)
   iface->get_next_accessible_sibling = gtk_widget_accessible_get_next_accessible_sibling;
   iface->get_bounds = gtk_widget_accessible_get_bounds;
   iface->get_accessible_id = gtk_widget_accessible_get_accessible_id;
+  iface->get_root_surface_transform = gtk_widget_accessible_get_root_surface_transform;
 }
 
 static void

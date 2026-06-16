@@ -283,8 +283,7 @@ accessible_text_handle_method (GDBusConnection       *connection,
     {
       int x, y;
       guint coords_type;
-      int nx, ny;
-      graphene_point_t p;
+       graphene_point_t p;
       unsigned int offset;
 
       g_variant_get (parameters, "(iiu)", &x, &y, &coords_type);
@@ -298,9 +297,10 @@ accessible_text_handle_method (GDBusConnection       *connection,
           return;
         }
 
-      gtk_at_spi_translate_coordinates_to_accessible (accessible, coords_type, x, y, &nx, &ny);
+      graphene_matrix_t transform;
+      gtk_at_spi_transform_atspi_to_parent (accessible, coords_type, &transform);
+      graphene_matrix_transform_point (&transform, &GRAPHENE_POINT_INIT (x, y), &p);
 
-      p = GRAPHENE_POINT_INIT (nx, ny);
       if (!gtk_accessible_text_get_offset (accessible_text, &p, &offset))
         {
           g_dbus_method_invocation_return_error_literal (invocation,
@@ -450,11 +450,11 @@ accessible_text_handle_method (GDBusConnection       *connection,
           return;
         }
 
-      gtk_at_spi_translate_coordinates_from_accessible (accessible, coords_type, extents.origin.x, extents.origin.y, &x, &y);
-      w = extents.size.width;
-      h = extents.size.height;
+      graphene_matrix_t transform;
+      gtk_at_spi_transform_parent_to_atspi (accessible, coords_type, &transform);
+      graphene_matrix_transform_bounds(&transform, &extents, &extents);
 
-      g_dbus_method_invocation_return_value (invocation, g_variant_new ("(iiii)", x, y, w, h));
+      g_dbus_method_invocation_return_value (invocation, g_variant_new ("(iiii)", (int)extents.origin.x, (int)extents.origin.y, extents.size.width, extents.size.height));
     }
   else if (g_strcmp0 (method_name, "GetRangeExtents") == 0)
     {
@@ -483,11 +483,11 @@ accessible_text_handle_method (GDBusConnection       *connection,
           return;
         }
 
-      gtk_at_spi_translate_coordinates_from_accessible (accessible, coords_type, extents.origin.x, extents.origin.y, &x, &y);
-      w = extents.size.width;
-      h = extents.size.height;
+      graphene_matrix_t transform;
+      gtk_at_spi_transform_parent_to_atspi (accessible, coords_type, &transform);
+      graphene_matrix_transform_bounds(&transform, &extents, &extents);
 
-      g_dbus_method_invocation_return_value (invocation, g_variant_new ("(iiii)", x, y, w, h));
+      g_dbus_method_invocation_return_value (invocation, g_variant_new ("(iiii)", (int)extents.origin.x, (int)extents.origin.y, extents.size.width, extents.size.height));
     }
   else if (g_strcmp0 (method_name, "GetBoundedRanges") == 0)
     {

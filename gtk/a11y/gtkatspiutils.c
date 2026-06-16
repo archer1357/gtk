@@ -368,110 +368,66 @@ gtk_at_spi_emit_children_changed (GDBusConnection         *connection,
                                  NULL);
 }
 
-
-void
-gtk_at_spi_translate_coordinates_to_accessible (GtkAccessible  *accessible,
-                                                AtspiCoordType  coordtype,
-                                                int             xi,
-                                                int             yi,
-                                                int            *xo,
-                                                int            *yo)
+/**
+ * gtk_at_spi_transform_coordinates_to_accessible:
+ * @accessible: an accessible object
+ * @coordtype: the type of input coordinate
+ * @transform: (out caller-allocates) the transformation needed
+ *
+ * Converts the input coordinates from the given system into
+ * the coordinate system of the *parent* of the provided accessible.
+ * (this is because all methods, e.g., get_bounds, return coordinates
+ * in the parent accessible's coordinate system.)
+ *
+ * This method can fail if a singular transformation was applied or if
+ * the root cannot be found.
+ *
+ * Since: TODO
+ */
+gboolean
+gtk_at_spi_transform_atspi_to_parent (GtkAccessible  *accessible,
+                                      AtspiCoordType  coordtype,
+                                      graphene_matrix_t *transform)
 {
-  GtkAccessible *parent;
-  int x, y, width, height;
+  if (!gtk_at_spi_transform_parent_to_atspi(accessible, coordtype, transform))
+    return FALSE;
 
-  if (coordtype == ATSPI_COORD_TYPE_SCREEN)
-    {
-      *xo = 0;
-      *yo = 0;
-      return;
-    }
+  if (!graphene_matrix_inverse(transform, transform))
+    return FALSE;
 
-  if (!gtk_accessible_get_bounds (accessible, &x, &y, &width, &height))
-    {
-      *xo = xi;
-      *yo = yi;
-      return;
-    }
-
-  /* Transform coords to our parent, we will need that in any case */
-  *xo = xi - x;
-  *yo = yi - y;
-
-  /* If that's what the caller requested, we're done */
-  if (coordtype == ATSPI_COORD_TYPE_PARENT)
-    return;
-
-  if (coordtype == ATSPI_COORD_TYPE_WINDOW)
-    {
-      parent = gtk_accessible_get_accessible_parent (accessible);
-      while (parent != NULL)
-        {
-          g_object_unref (parent);
-
-          if (gtk_accessible_get_bounds (parent, &x, &y, &width, &height))
-            {
-              *xo = *xo - x;
-              *yo = *yo - y;
-              parent = gtk_accessible_get_accessible_parent (parent);
-            }
-          else
-            break;
-        }
-    }
-  else
-    g_assert_not_reached ();
+  return TRUE;
 }
 
-void
-gtk_at_spi_translate_coordinates_from_accessible (GtkAccessible *accessible,
-                                                  AtspiCoordType     coordtype,
-                                                  int                xi,
-                                                  int                yi,
-                                                  int               *xo,
-                                                  int               *yo)
+gboolean
+gtk_at_spi_transform_parent_to_atspi (GtkAccessible *accessible,
+                                      AtspiCoordType     coordtype,
+                                      graphene_matrix_t *transform)
 {
-  GtkAccessible *parent;
-  int x, y, width, height;
+  GtkAccessible *parent = gtk_accessible_get_accessible_parent (accessible);
+  if (parent == NULL)
+    {
+      // the parent *is* the window
+      coordtype = ATSPI_COORD_TYPE_WINDOW;
+      parent = accessible;
+    }
+
+  if (coordtype == ATSPI_COORD_TYPE_PARENT)
+    {
+      graphene_matrix_init_identity (transform);
+      return TRUE;
+    }
 
   if (coordtype == ATSPI_COORD_TYPE_SCREEN)
     {
-      *xo = 0;
-      *yo = 0;
-      return;
+      // we never supported this, and it doesn't work in wayland anyway
+      graphene_matrix_init_from_float (transform, 0);
+      return TRUE; // TODO a bit dodgy
     }
-
-  if (!gtk_accessible_get_bounds (accessible, &x, &y, &width, &height))
-    {
-      *xo = xi;
-      *yo = yi;
-      return;
-    }
-
-  /* Transform coords to our parent, we will need that in any case */
-  *xo = xi + x;
-  *yo = yi + y;
-
-  /* If that's what the caller requested, we're done */
-  if (coordtype == ATSPI_COORD_TYPE_PARENT)
-    return;
-
   if (coordtype == ATSPI_COORD_TYPE_WINDOW)
     {
-      parent = gtk_accessible_get_accessible_parent (accessible);
-      while (parent != NULL)
-        {
-          g_object_unref (parent);
+      gtk_accessible_get_root_surface_transform(parent, transform);
 
-          if (gtk_accessible_get_bounds (parent, &x, &y, &width, &height))
-            {
-              *xo = *xo + x;
-              *yo = *yo + y;
-              parent = gtk_accessible_get_accessible_parent (parent);
-            }
-          else
-            break;
-        }
+      return TRUE;
     }
   else
     g_assert_not_reached ();
