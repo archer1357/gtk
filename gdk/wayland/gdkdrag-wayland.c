@@ -380,6 +380,13 @@ gdk_wayland_drag_create_data_source (GdkDrag *drag)
   gdk_content_formats_unref (formats);
 }
 
+static void
+cancel_drag_later (gpointer data)
+{
+  GdkDrag *drag = data;
+  gdk_drag_cancel (drag, GDK_DRAG_CANCEL_ERROR);
+}
+
 GdkDrag *
 _gdk_wayland_surface_drag_begin (GdkSurface         *surface,
                                  GdkDevice          *device,
@@ -415,6 +422,13 @@ _gdk_wayland_surface_drag_begin (GdkSurface         *surface,
     wl_data_source_set_actions (drag_wayland->data_source, gdk_to_wl_actions (actions));
 
   gdk_wayland_seat_set_drag (seat, drag);
+
+  /* FIXME: Check using the button used to start the drag */
+  if (GDK_WAYLAND_SEAT(seat)->pointer_info.button_modifiers == 0)
+    {
+      g_idle_add_once (cancel_drag_later, drag);
+      g_warning ("Tried to start a drag with no buttons down");
+    }
 
   wl_data_device_start_drag (gdk_wayland_device_get_data_device (device),
                              drag_wayland->data_source,

@@ -2134,6 +2134,8 @@ gdk_dnd_handle_button_event (GdkDrag  *drag,
       (x11_drag->proxy_xid != None))
     {
       g_signal_emit_by_name (drag, "drop-performed");
+      if (!gdk_drag_is_drop_done (drag))
+        gdk_drag_cancel (drag, GDK_DRAG_CANCEL_ERROR);
     }
   else
     gdk_drag_cancel (drag, GDK_DRAG_CANCEL_NO_TARGET);
