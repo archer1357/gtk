@@ -19,7 +19,7 @@ foreach variant: default_theme_variants
     input: 'Default-@0@.scss'.format(variant),
     output: 'Default-@0@.css'.format(variant),
     command: [
-      sassc, sassc_opts, '@INPUT@', '@OUTPUT@',
+      grass, grass_opts, '@INPUT@', '@OUTPUT@',
     ],
     depend_files: default_scss_files,
   )

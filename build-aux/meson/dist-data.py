@@ -30,7 +30,10 @@ for stylesheet in stylesheets:
     stylesheet_path = PurePath(stylesheet)
     src = PurePath(sourceroot, stylesheet_path.with_suffix('.scss'))
     dst = PurePath(distroot, stylesheet_path)
-    subprocess.call(['sassc', '-a', '-M', '-t', 'compact', src, dst])
+    grass = 'grass'
+    if shutil.which('grass') == None:
+        grass = PurePath(buildroot, 'subprojects/grass/cargo-target/release/grass')
+    subprocess.call([grass, '--style', 'expanded', src, dst])
 
 for reference in references:
     src_path = os.path.join(buildroot, reference)
