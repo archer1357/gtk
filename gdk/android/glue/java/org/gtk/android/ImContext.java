@@ -40,6 +40,18 @@ public final class ImContext {
 
 	public native boolean commit(String string);
 
+	private void syncEditableFromGtk(Editable content) {
+		SurroundingRetVal surrounding = GlibContext.blockForMain(this::getSurrounding);
+		if (surrounding == null)
+			return;
+
+		content.replace(0, content.length(), surrounding.text);
+		int len = content.length();
+		int cursor = Math.min(Math.max(surrounding.cursor_index, 0), len);
+		int anchor = Math.min(Math.max(surrounding.anchor_index, 0), len);
+		Selection.setSelection(content, anchor, cursor);
+	}
+
 	@Keep
 	private static void reset(View view) {
 		InputMethodManager imm = view.getContext().getSystemService(InputMethodManager.class);
@@ -77,20 +89,34 @@ public final class ImContext {
 			super.finishComposingText();
 
 			Editable content = getEditable();
-			if (content.length() > 0)
+			if (content.length() > 0) {
 				GlibContext.blockForMain(() -> ImContext.this.commit(content.toString()));
-			content.clear();
+				syncEditableFromGtk(content);
+			}
 			return true;
 		}
 
 		@Override
 		public boolean commitText(CharSequence text, int newCursorPosition) {
 			logger.info("IME: commitText(\"" + text + "\", " + newCursorPosition + ")");
-			super.commitText(text, newCursorPosition);
 
-			Editable content = getEditable();
-			GlibContext.blockForMain(() -> ImContext.this.commit(content.toString()));
-			content.clear();
+			if (text.length() > 0)
+				GlibContext.blockForMain(() -> ImContext.this.commit(text.toString()));
+			syncEditableFromGtk(getEditable());
+			return true;
+		}
+
+		@Override
+		public boolean sendKeyEvent(KeyEvent event) {
+			if (event.getKeyCode() != KeyEvent.KEYCODE_DEL)
+				return super.sendKeyEvent(event);
+			if (event.getAction() != KeyEvent.ACTION_DOWN
+					&& event.getAction() != KeyEvent.ACTION_MULTIPLE)
+				return super.sendKeyEvent(event);
+
+			int count = event.getRepeatCount() > 0 ? event.getRepeatCount() : 1;
+			for (int i = 0; i < count; i++)
+				GlibContext.blockForMain(() -> ImContext.this.deleteSurrounding(-1, 1));
 			return true;
 		}
 
@@ -99,9 +125,13 @@ public final class ImContext {
 			logger.info("IME: deleteSurroundingText(" + leftLength + ", " + rightLength + ")");
 
 			// The stock Samsung keyboard with 'Auto check spelling' enabled sends leftLength > 1.
-			KeyEvent deleteKey = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL);
-			for (int i = 0; i < leftLength; i++) sendKeyEvent(deleteKey);
-			return super.deleteSurroundingText(leftLength, rightLength);
+			GlibContext.blockForMain(() -> {
+				if (leftLength > 0)
+					ImContext.this.deleteSurrounding(-leftLength, leftLength);
+				if (rightLength > 0)
+					ImContext.this.deleteSurrounding(0, rightLength);
+			});
+			return true;
 		}
 	}
 }
