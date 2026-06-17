@@ -284,6 +284,21 @@ typedef enum {
   ATSPI_LIVE_ASSERTIVE = 2
 } AtspiLive;
 
+typedef enum
+{
+  ATSPI_COLLECTION_SORT_ORDER_CANONICAL,
+  ATSPI_COLLECTION_SORT_ORDER_REVERSE_CANONICAL,
+  // only 2. see <https://gitlab.gnome.org/GNOME/at-spi2-core/-/work_items/226#note_2751351>
+} AtspiCollectionSortOrder;
+
+typedef enum
+{
+  ATSPI_COLLECTION_MATCH_ALL = 1,
+  ATSPI_COLLECTION_MATCH_ANY = 2,
+  ATSPI_COLLECTION_MATCH_NONE = 3,
+  // upstream, there is also .EMPTY, but it doesnt make any sense to use instead of ALL.
+} AtspiCollectionMatchType;
+
 typedef struct _GtkAtSpiRoot    GtkAtSpiRoot;
 typedef struct _GtkAtSpiCache   GtkAtSpiCache;
 typedef struct _GtkAtSpiContext GtkAtSpiContext;
