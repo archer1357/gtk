@@ -46,7 +46,10 @@ gdk_android_deps = [
 
 android_runtime = get_option('android-runtime')
 if android_runtime.allowed()
-  gdk_android_sources += files(['gdkandroidruntime.c'])
+  gdk_android_sources += files([
+    'gdkandroidgio.c',
+    'gdkandroidruntime.c',
+  ])
   gdk_android_deps += cc.find_library('log')
 endif
 

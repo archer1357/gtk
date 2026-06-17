@@ -23,6 +23,7 @@
 #include <gdk/android/gdkandroid.h>
 #include <gdk/android/gdkandroidinit-private.h>
 #include <gdk/android/gdkandroidutils-private.h>
+#include "gdkandroidgio-private.h"
 
 #include <android/log.h>
 #include <android/looper.h>
@@ -281,9 +282,11 @@ _gdk_android_application_start_runtime (JNIEnv  *env,
                    NULL);
 
   g_free (configdir);
-  g_free (datadir);
   g_free (userconfigdir);
   g_free (userdatadir);
+
+  gchar *application_library_str = gdk_android_java_to_utf8 (application_library, NULL);
+  gdk_android_gio_prepare (application_library_str, datadir);
 
   GdkAndroidRuntimeData *data = g_new (GdkAndroidRuntimeData, 1);
   gint rc = (*env)->GetJavaVM(env, &data->vm);
@@ -292,7 +295,6 @@ _gdk_android_application_start_runtime (JNIEnv  *env,
 
   jclass link_error_class = (*env)->FindClass (env, "java/lang/UnsatisfiedLinkError");
 
-  gchar *application_library_str = gdk_android_java_to_utf8 (application_library, NULL);
   GError *err = NULL;
   GModule *application = g_module_open_full (application_library_str, 0, &err);
   if (err)
@@ -304,10 +306,11 @@ _gdk_android_application_start_runtime (JNIEnv  *env,
       g_free (errmsg);
 
       g_error_free (err);
+      g_free (application_library_str);
+      g_free (datadir);
       g_free (data);
       return;
   }
-  g_free (application_library_str);
 
   if (!g_module_symbol (application, "main", (gpointer *)&data->application_entrypoint))
     {
@@ -318,12 +321,17 @@ _gdk_android_application_start_runtime (JNIEnv  *env,
       (*env)->ThrowNew (env, link_error_class, errmsg);
       g_free (errmsg);
 
-      g_error_free (err);
       g_module_close (application);
+      g_free (application_library_str);
+      g_free (datadir);
       g_free (data);
       return;
     }
   g_module_make_resident (application);
+  g_free (application_library_str);
+
+  gdk_android_gio_activate (datadir);
+  g_free (datadir);
 
   gint pipefd[2];
   rc = pipe (pipefd);
