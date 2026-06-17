@@ -32,6 +32,7 @@
 #include "gdkkeysprivate.h"
 #include "gdkkeysyms.h"
 #include "gdkprivate.h"
+#include "glib.h"
 
 #include <gobject/gvaluecollector.h>
 
@@ -1818,16 +1819,17 @@ keyval_in_group (GdkKeymap *keymap,
  */
 GdkKeyMatch
 gdk_key_event_matches (GdkEvent        *event,
-                       guint            keyval,
-                       GdkModifierType  modifiers)
+                       guint            shcut_keyval,
+                       GdkModifierType  shcut_modifiers)
 {
   GdkKeyEvent *self = (GdkKeyEvent *) event;
   GdkKeymap *keymap;
-  guint keycode;
-  GdkModifierType state;
+  guint ev_keycode;
+  GdkModifierType ev_state;
   guint ev_keyval;
-  int layout;
-  int level;
+  int ev_layout;
+  int ev_level;
+  int shcut_level;
   GdkModifierType ignored_modifiers;
   GdkModifierType shift_group_mask;
   gboolean group_mod_is_accel_mod = FALSE;
@@ -1842,11 +1844,13 @@ gdk_key_event_matches (GdkEvent        *event,
   g_return_val_if_fail (GDK_IS_EVENT_TYPE (event, GDK_KEY_PRESS) ||
                         GDK_IS_EVENT_TYPE (event, GDK_KEY_RELEASE), GDK_KEY_MATCH_NONE);
 
-  keycode = self->keycode;
-  state = self->state & ~GDK_LOCK_MASK;
+  ev_keycode = self->keycode;
+  ev_state = self->state & ~GDK_LOCK_MASK;
   ev_keyval = self->translated[1].keyval;
-  layout = self->translated[1].layout;
-  level = self->translated[1].level;
+  ev_layout = self->translated[1].layout;
+  ev_level = self->translated[1].level;
+
+  shcut_level = shcut_modifiers & GDK_SHIFT_MASK ? 1 : 0;
 
   /*
    * If a modifier is currently active (e.g. Shift is pressed) and was marked
@@ -1863,7 +1867,7 @@ gdk_key_event_matches (GdkEvent        *event,
    * trigger shortcuts for <Control>x, not for <Control><Shift>x.
    * (See https://gitlab.gnome.org/GNOME/gtk/-/issues/5095)
    */
-  ignored_modifiers = (self->translated[1].consumed & state);
+  ignored_modifiers = (self->translated[1].consumed & ev_state);
 
   /* if the group-toggling modifier is part of the default accel mod
    * mask, and it is active, disable it for matching
@@ -1875,44 +1879,45 @@ gdk_key_event_matches (GdkEvent        *event,
   if (mask & shift_group_mask)
     group_mod_is_accel_mod = TRUE;
 
-  if ((modifiers & ~ignored_modifiers & mask) == (state & ~ignored_modifiers & mask))
+  if ((shcut_modifiers & ~ignored_modifiers & mask) == (ev_state & ~ignored_modifiers & mask))
     {
       /* modifier match */
       GdkKeymapKey *keys;
       guint n_keys;
       int i;
-      guint key;
+      guint shcut_keyval_shifted;
 
       /* Shift gets consumed and applied for the event,
        * so apply it to our keyval to match
        */
-      key = keyval;
-      if (modifiers & GDK_SHIFT_MASK)
+      shcut_keyval_shifted = shcut_keyval;
+      if (shcut_modifiers & GDK_SHIFT_MASK)
         {
-          if (key == GDK_KEY_Tab)
-            key = GDK_KEY_ISO_Left_Tab;
+          if (shcut_keyval_shifted == GDK_KEY_Tab)
+            shcut_keyval_shifted = GDK_KEY_ISO_Left_Tab;
           else
-            key = gdk_keyval_to_upper (key);
+            shcut_keyval_shifted = gdk_keyval_to_upper (shcut_keyval_shifted);
         }
 
-      if (ev_keyval == key && /* exact match */
+      if (ev_keyval == shcut_keyval_shifted && /* exact match */
           (!group_mod_is_accel_mod ||
-           (state & shift_group_mask) == (modifiers & shift_group_mask)))
+           (ev_state & shift_group_mask) == (shcut_modifiers & shift_group_mask)))
         {
           return GDK_KEY_MATCH_EXACT;
         }
 
       keymap = gdk_display_get_keymap (gdk_event_get_display (event));
-      gdk_keymap_get_cached_entries_for_keyval (keymap, keyval, &keys, &n_keys);
+      gdk_keymap_get_cached_entries_for_keyval (keymap, gdk_keyval_to_upper(shcut_keyval), &keys, &n_keys);
 
       for (i = 0; i < n_keys; i++)
         {
-          if (keys[i].keycode == keycode &&
-              keys[i].level == level &&
+          if (keys[i].keycode == ev_keycode &&
+              shcut_level == ev_level &&
               /* Only match for group if it's an accel mod */
-              (keys[i].group == layout ||
-               (!group_mod_is_accel_mod && !keyval_in_group (keymap, keyval, layout))))
+              (keys[i].group == ev_layout ||
+               (!group_mod_is_accel_mod && !keyval_in_group (keymap, shcut_keyval, ev_layout)))) {
             return GDK_KEY_MATCH_PARTIAL;
+          }
         }
     }
 

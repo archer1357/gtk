@@ -83,6 +83,7 @@ internal_tests = [
   { 'name': 'gltexture' },
   { 'name': 'subsurface' },
   { 'name': 'memoryformat' },
+  { 'name': 'key-event-matches' },
 ]
 
 internal_test_executables = []
