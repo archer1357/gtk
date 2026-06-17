@@ -41,6 +41,10 @@ gdk_android_popup_present (GdkPopup       *popup,
   GdkAndroidSurface *parent_impl = (GdkAndroidSurface *) parent;
   GdkSurface *parent_surface = (GdkSurface *) parent;
 
+  GdkSurface *popup_parent_surface = gdk_popup_get_parent (popup);
+  if (popup_parent_surface == NULL)
+    popup_parent_surface = parent_surface;
+
   g_debug("TRACE: Android.Popup: present called %p", popup);
   surface_impl->visible = TRUE;
 
@@ -56,10 +60,10 @@ gdk_android_popup_present (GdkPopup       *popup,
                                      &shadow_bottom);
 
   GdkRectangle bounds;
-  bounds.x = 0;
-  bounds.y = 0;
-  bounds.width = parent_surface->width;
-  bounds.height = parent_surface->height;
+  bounds.x = popup_parent_surface->x;
+  bounds.y = popup_parent_surface->y;
+  bounds.width = popup_parent_surface->width;
+  bounds.height = popup_parent_surface->height;
 
   memset (&self->popup_bounds, 0, sizeof (GdkRectangle));
   gdk_surface_layout_popup_helper (GDK_SURFACE (self),
