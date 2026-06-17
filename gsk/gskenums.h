@@ -163,6 +163,14 @@ G_BEGIN_DECLS
  * Since: 4.24
  */
 
+/**
+ * GSK_CONVOLUTION_NODE:
+ *
+ * A node that applies a matrix convolution filter to its child.
+ *
+ * Since: 4.24
+ */
+
 typedef enum {
   GSK_NOT_A_RENDER_NODE = 0,
   GSK_CONTAINER_NODE,
@@ -203,6 +211,7 @@ typedef enum {
   GSK_DISPLACEMENT_NODE,
   GSK_ARITHMETIC_NODE,
   GSK_TURBULENCE_NODE,
+  GSK_CONVOLUTION_NODE,
 } GskRenderNodeType;
 
 /**

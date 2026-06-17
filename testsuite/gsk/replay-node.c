@@ -5,6 +5,7 @@
 #include <gsk/gskbordernodeprivate.h>
 #include <gsk/gskcolormatrixnodeprivate.h>
 #include <gsk/gskcolornodeprivate.h>
+#include <gsk/gskconvolutionnodeprivate.h>
 #include <gsk/gskcomponenttransfernodeprivate.h>
 #include <gsk/gskdisplacementnodeprivate.h>
 #include <gsk/gskinsetshadownodeprivate.h>
@@ -577,6 +578,31 @@ replay_turbulence_node (GskRenderNode *node,
 
   gtk_snapshot_restore (snapshot);
 }
+static void
+replay_convolution_node (GskRenderNode *node, GtkSnapshot *snapshot)
+{
+  graphene_rect_t bounds;
+
+  gsk_render_node_get_bounds (node, &bounds);
+
+  gtk_snapshot_save (snapshot);
+  gtk_snapshot_set_snap (snapshot, gsk_convolution_node_get_snap (node));
+
+  gtk_snapshot_push_convolution (snapshot,
+                                 &bounds,
+                                 gsk_convolution_node_get_repeat (node),
+                                 gsk_convolution_node_get_color_state (node),
+                                 gsk_convolution_node_get_convolution (node),
+                                 gsk_convolution_node_get_kernel_unit_length (node),
+                                 gsk_convolution_node_get_divisor (node),
+                                 gsk_convolution_node_get_bias (node),
+                                 gsk_convolution_node_get_preserve_alpha (node));
+  replay_node (gsk_convolution_node_get_child (node), snapshot);
+  gtk_snapshot_pop (snapshot);
+
+  gtk_snapshot_restore (snapshot);
+}
+
 void
 replay_node (GskRenderNode *node, GtkSnapshot *snapshot)
 {
@@ -722,6 +748,10 @@ replay_node (GskRenderNode *node, GtkSnapshot *snapshot)
 
     case GSK_TURBULENCE_NODE:
       replay_turbulence_node (node, snapshot);
+      break;
+
+    case GSK_CONVOLUTION_NODE:
+      replay_convolution_node (node, snapshot);
       break;
 
     case GSK_SUBSURFACE_NODE:

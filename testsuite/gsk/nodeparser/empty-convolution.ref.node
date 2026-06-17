@@ -1,0 +1,11 @@
+convolution {
+  bounds: 0 0 50 50;
+  child: color {
+    bounds: 0 0 50 50;
+    color: rgb(255,0,204);
+  }
+  order: 3;
+  kernel: 0 0 0 0 0 0 0 0 0;
+  target-x: 1;
+  target-y: 1;
+}

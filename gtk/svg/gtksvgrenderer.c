@@ -36,6 +36,7 @@
 #include "gsk/gskdisplacementnodeprivate.h"
 #include "gsk/gskisolationnodeprivate.h"
 #include "gsk/gskrepeatnodeprivate.h"
+#include "gsk/gskconvolutionnodeprivate.h"
 #include "gsk/gskturbulencenodeprivate.h"
 #include "gsk/gskpathprivate.h"
 #include "gsk/gskcontourprivate.h"
@@ -804,6 +805,7 @@ determine_filter_subregion (SvgFilter             *f,
         case SVG_FILTER_COMPONENT_TRANSFER:
         case SVG_FILTER_DROPSHADOW:
         case SVG_FILTER_OFFSET:
+        case SVG_FILTER_CONVOLVE_MATRIX:
           {
             SvgValue *ref = svg_filter_get_current_value (f, SVG_PROPERTY_FE_IN);
 
@@ -1443,6 +1445,106 @@ apply_filter_tree (SvgElement    *shape,
                                               seed,
                                               noise_type,
                                               stitch_tiles);
+          }
+          break;
+
+        case SVG_FILTER_CONVOLVE_MATRIX:
+          {
+            FilterResult *in;
+            SvgValue *order_val, *kernel_val, *kernel_unit_val;
+            size_t order[2];
+            size_t n_kernel;
+            float *kernel;
+            float sum;
+            float divisor, bias;
+            size_t target[2];
+            EdgeMode edge_mode;
+            GskRepeat repeat;
+            gboolean preserve_alpha;
+            graphene_size_t kernel_unit_length;
+            GskConvolution *convolution;
+
+            in = get_input_for_ref (svg_filter_get_current_value (f, SVG_PROPERTY_FE_IN),
+                                    &subregion, shape, context, source, results);
+
+            order_val = svg_filter_get_current_value (f, SVG_PROPERTY_FE_CONVOLVE_ORDER);
+            order[0] = (size_t) MAX (svg_numbers_get (order_val, 0, 1), 1);
+            order[1] = order[0];
+            if (svg_numbers_get_length (order_val) == 2)
+              order[1] = (size_t) MAX (svg_numbers_get (order_val, 1, 1), 1);
+
+            kernel_unit_val = svg_filter_get_current_value (f, SVG_PROPERTY_FE_KERNEL_UNIT_LENGTH);
+            kernel_unit_length.width = svg_numbers_get (kernel_unit_val, 0, 1);
+            kernel_unit_length.height = kernel_unit_length.width;
+            if (svg_numbers_get_length (kernel_unit_val) == 2)
+              kernel_unit_length.height = svg_numbers_get (kernel_unit_val, 1, 1);
+
+            kernel_val = svg_filter_get_current_value (f, SVG_PROPERTY_FE_CONVOLVE_KERNEL_MATRIX);
+            n_kernel = svg_numbers_get_length (kernel_val);
+            if (n_kernel != order[0] * order[1])
+              {
+                filter_result_unref (in);
+                break;
+              }
+
+            sum = 0;
+            kernel = g_newa (float, n_kernel);
+            for (unsigned int j = 0; j < n_kernel; j++)
+              {
+                kernel[j] = svg_numbers_get (kernel_val, j, 0);
+                sum += kernel[j];
+              }
+
+            divisor = svg_number_get (svg_filter_get_current_value (f, SVG_PROPERTY_FE_CONVOLVE_DIVISOR), 0);
+            if (divisor == 0)
+              {
+                if (G_APPROX_VALUE (sum, 0, FLT_EPSILON))
+                  divisor = 1;
+                else
+                  divisor = sum;
+              }
+
+            bias = svg_number_get (svg_filter_get_current_value (f, SVG_PROPERTY_FE_CONVOLVE_BIAS), 0);
+
+            target[0] = (size_t) svg_number_get (svg_filter_get_current_value (f, SVG_PROPERTY_FE_CONVOLVE_TARGET_X), -1);
+            if ((int) target[0] < 0 || target[0] >= order[0])
+              target[0] = order[0] / 2;
+
+            target[1] = (size_t) svg_number_get (svg_filter_get_current_value (f, SVG_PROPERTY_FE_CONVOLVE_TARGET_Y), -1);
+            if ((int) target[1] < 0 || target[1] >= order[1])
+              target[1] = order[1] / 2;
+
+            edge_mode = svg_enum_get (svg_filter_get_current_value (f, SVG_PROPERTY_FE_CONVOLVE_EDGE_MODE));
+            switch (edge_mode)
+              {
+              case EDGE_MODE_DUPLICATE:
+                repeat = GSK_REPEAT_PAD;
+                break;
+              case EDGE_MODE_WRAP:
+                repeat = GSK_REPEAT_REPEAT;
+                break;
+              case EDGE_MODE_NONE:
+                repeat = GSK_REPEAT_NONE;
+                break;
+              default:
+                g_assert_not_reached ();
+              }
+            preserve_alpha = svg_enum_get (svg_filter_get_current_value (f, SVG_PROPERTY_FE_CONVOLVE_PRESERVE_ALPHA)) == PRESERVE_ALPHA_TRUE;
+
+            convolution = gsk_convolution_new (order, kernel, target);
+            result = gsk_convolution_node_new (&subregion,
+                                               GSK_RECT_SNAP_NONE,
+                                               in->node,
+                                               repeat,
+                                               color_state,
+                                               convolution,
+                                               &kernel_unit_length,
+                                               divisor,
+                                               bias,
+                                               preserve_alpha);
+            gsk_convolution_free (convolution);
+
+            filter_result_unref (in);
           }
           break;
 

@@ -107,6 +107,16 @@ static SvgProperty turbulence_attrs[] = {
   SVG_PROPERTY_FE_TURBULENCE_SEED, SVG_PROPERTY_FE_TURBULENCE_TYPE, SVG_PROPERTY_FE_TURBULENCE_STITCH_TILES,
 };
 
+static SvgProperty convolve_matrix_attrs[] = {
+  SVG_PROPERTY_FE_X, SVG_PROPERTY_FE_Y, SVG_PROPERTY_FE_WIDTH, SVG_PROPERTY_FE_HEIGHT, SVG_PROPERTY_FE_RESULT,
+  SVG_PROPERTY_FE_IN,
+  SVG_PROPERTY_FE_KERNEL_UNIT_LENGTH,
+  SVG_PROPERTY_FE_CONVOLVE_ORDER, SVG_PROPERTY_FE_CONVOLVE_KERNEL_MATRIX,
+  SVG_PROPERTY_FE_CONVOLVE_DIVISOR, SVG_PROPERTY_FE_CONVOLVE_BIAS,
+  SVG_PROPERTY_FE_CONVOLVE_TARGET_X, SVG_PROPERTY_FE_CONVOLVE_TARGET_Y,
+  SVG_PROPERTY_FE_CONVOLVE_EDGE_MODE, SVG_PROPERTY_FE_CONVOLVE_PRESERVE_ALPHA,
+};
+
 typedef struct
 {
   const char *name;
@@ -204,6 +214,11 @@ static FilterTypeInfo filter_types[] = {
     .name = "feTurbulence",
     .n_attrs = G_N_ELEMENTS (turbulence_attrs),
     .attrs = turbulence_attrs,
+  },
+  [SVG_FILTER_CONVOLVE_MATRIX] = {
+    .name = "feConvolveMatrix",
+    .n_attrs = G_N_ELEMENTS (convolve_matrix_attrs),
+    .attrs = convolve_matrix_attrs,
   },
 };
 

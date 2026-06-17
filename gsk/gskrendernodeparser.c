@@ -39,6 +39,7 @@
 #include "gskcopynode.h"
 #include "gskcrossfadenode.h"
 #include "gskdebugnode.h"
+#include "gskconvolutionnodeprivate.h"
 #include "gskdisplacementnodeprivate.h"
 #include "gskenumtypes.h"
 #include "gskfillnode.h"
@@ -617,6 +618,29 @@ parse_dmabuf_fourcc (GtkCssParser *parser,
     }
 
   *(guint32 *) data = fourcc;
+  return TRUE;
+}
+
+static gboolean
+parse_1_or_2_size (GtkCssParser *parser,
+                   Context      *context,
+                   gpointer      data)
+{
+  size_t *u = data;
+
+  if (!parse_size (parser, context, &u[0]))
+    return FALSE;
+
+  if (gtk_css_parser_has_number (parser))
+    {
+      if (!parse_size (parser, context, &u[1]))
+        return FALSE;
+    }
+  else
+    {
+      u[1] = u[0];
+    }
+
   return TRUE;
 }
 
@@ -4497,6 +4521,110 @@ parse_arithmetic_node (GtkCssParser *parser,
   return result;
 }
 
+typedef struct {
+  float *values;
+  unsigned int n_values;
+} FloatArray;
+
+static gboolean
+parse_float_array (GtkCssParser *parser,
+                   Context      *context,
+                   gpointer      out)
+{
+  FloatArray *arr = out;
+  GArray *tmp = g_array_new (FALSE, FALSE, sizeof (float));
+  double d;
+
+  while (gtk_css_parser_has_number (parser))
+    {
+      if (!gtk_css_parser_consume_number (parser, &d))
+        {
+          g_array_unref (tmp);
+          return FALSE;
+        }
+      float f = d;
+      g_array_append_val (tmp, f);
+    }
+
+  arr->n_values = tmp->len;
+  arr->values = (float *) g_array_free (tmp, FALSE);
+  return arr->n_values > 0;
+}
+
+static void
+clear_float_array (gpointer inout)
+{
+  FloatArray *arr = inout;
+  g_clear_pointer (&arr->values, g_free);
+  arr->n_values = 0;
+}
+
+static GskRenderNode *
+parse_convolution_node (GtkCssParser *parser,
+                        Context      *context)
+{
+  graphene_rect_t bounds = GRAPHENE_RECT_INIT (0, 0, 50, 50);
+  GskRectSnap snap = GSK_RECT_SNAP_NONE;
+  GskRenderNode *child = NULL;
+  size_t order[2] = { 3, 3 };
+  FloatArray kernel = { NULL, 0 };
+  double divisor = 1;
+  double bias = 0;
+  size_t anchor[2] = { G_MAXSIZE, G_MAXSIZE };
+  GskRepeat repeat = GSK_REPEAT_PAD;
+  graphene_size_t kernel_unit_length = { 0, 0 };
+  gboolean preserve_alpha = FALSE;
+  GdkColorState *color_state = GDK_COLOR_STATE_SRGB;
+  const Declaration declarations[] = {
+    { "bounds", parse_rect, NULL, &bounds },
+    { "snap", parse_rect_snap, NULL, &snap },
+    { "child", parse_node, clear_node, &child },
+    { "order", parse_1_or_2_size, NULL, &order },
+    { "kernel", parse_float_array, clear_float_array, &kernel },
+    { "anchor", parse_1_or_2_size, NULL, anchor },
+    { "kernel-unit-length", parse_scale, NULL, &kernel_unit_length },
+    { "divisor", parse_double, NULL, &divisor },
+    { "bias", parse_double, NULL, &bias },
+    { "repeat", parse_repeat, NULL, &repeat },
+    { "preserve-alpha", parse_boolean, NULL, &preserve_alpha },
+    { "color-state", parse_default_color_state, clear_color_state, &color_state },
+  };
+  GskRenderNode *result;
+  GskConvolution *convolution;
+
+  parse_declarations (parser, context, declarations, G_N_ELEMENTS (declarations));
+
+  if (child == NULL)
+    child = create_default_render_node ();
+
+  if (anchor[0] == G_MAXSIZE)
+    anchor[0] = order[0] / 2;
+  if (anchor[1] == G_MAXSIZE)
+    anchor[1] = order[1] / 2;
+
+  if (kernel.n_values == 0)
+    {
+      kernel.n_values = order[0] * order[1];
+      kernel.values = g_new0 (float, kernel.n_values);
+    }
+
+  convolution = gsk_convolution_new (order, kernel.values, anchor);
+  result = gsk_convolution_node_new (&bounds, snap,
+                                     child, repeat,
+                                     color_state,
+                                     convolution,
+                                     &kernel_unit_length,
+                                     divisor, bias,
+                                     preserve_alpha);
+
+  gsk_render_node_unref (child);
+  gdk_color_state_unref (color_state);
+  gsk_convolution_free (convolution);
+  g_free (kernel.values);
+
+  return result;
+}
+
 static GskRenderNode *
 parse_turbulence_node (GtkCssParser *parser,
                        Context      *context)
@@ -4549,6 +4677,7 @@ parse_node (GtkCssParser *parser,
     { "color", parse_color_node },
     { "color-matrix", parse_color_matrix_node },
     { "container", parse_container_node },
+    { "convolution", parse_convolution_node },
     { "cross-fade", parse_cross_fade_node },
     { "debug", parse_debug_node },
     { "inset-shadow", parse_inset_shadow_node },
@@ -4938,6 +5067,7 @@ printer_init_duplicates_for_node (Printer       *printer,
     case GSK_DISPLACEMENT_NODE:
     case GSK_ARITHMETIC_NODE:
     case GSK_TURBULENCE_NODE:
+    case GSK_CONVOLUTION_NODE:
       {
         GskRenderNode **children;
         gsize i, n_children;
@@ -7123,6 +7253,49 @@ G_GNUC_END_IGNORE_DEPRECATIONS
         append_node_param (p, "first", gsk_arithmetic_node_get_first_child (node));
         append_node_param (p, "second", gsk_arithmetic_node_get_second_child (node));
         append_color_state_param (p, "color-state", gsk_arithmetic_node_get_color_state (node), GDK_COLOR_STATE_SRGB);
+
+        end_node (p);
+      }
+      break;
+
+    case GSK_CONVOLUTION_NODE:
+      {
+        const GskConvolution *convolution = gsk_convolution_node_get_convolution (node);
+        const size_t *order = gsk_convolution_get_order (convolution);
+        const float *k = gsk_convolution_get_kernel (convolution);
+        const size_t *anchor = gsk_convolution_get_anchor (convolution);
+        const graphene_size_t *kernel_unit_length = gsk_convolution_node_get_kernel_unit_length (node);
+
+        start_node (p, "convolution", node_name);
+
+        append_rect_param (p, "bounds", &node->bounds);
+        append_snap_param (p, "snap", gsk_convolution_node_get_snap (node));
+        append_color_state_param (p, "color-state", gsk_convolution_node_get_color_state (node), GDK_COLOR_STATE_SRGB);
+
+        append_node_param (p, "child", gsk_convolution_node_get_child (node));
+
+        if (gsk_convolution_node_get_repeat (node) != GSK_REPEAT_PAD)
+          append_repeat_param (p, "repeat", gsk_convolution_node_get_repeat (node));
+
+        _indent (p);
+        g_string_append_printf (p->str, "order: %zu %zu;\n", order[0], order[1]);
+
+        _indent (p);
+        g_string_append (p->str, "kernel:");
+        for (unsigned int i = 0; i < order[0] * order[1]; i++)
+          g_string_append_printf (p->str, " %g", k[i]);
+        g_string_append (p->str, ";\n");
+
+        _indent (p);
+        g_string_append_printf (p->str, "anchor: %zu %zu;\n", anchor[0], anchor[1]);
+
+        append_two_float_param (p, "kernel-unit-length", kernel_unit_length->width, kernel_unit_length->height);
+
+        append_float_param (p, "divisor", gsk_convolution_node_get_divisor (node), 1);
+        append_float_param (p, "bias", gsk_convolution_node_get_bias (node), 0);
+
+        if (gsk_convolution_node_get_preserve_alpha (node))
+          append_boolean_param (p, "preserve-alpha", TRUE);
 
         end_node (p);
       }

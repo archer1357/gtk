@@ -352,6 +352,26 @@ Possible values for the operator property are:
                  dest-out-source | source-atop-dest | dest-atop-source |
                  xor | clear
 
+### convolution
+
+| property           | syntax             | default                   | printed     |
+| ------------------ | ------------------ | ------------------------- | ----------- |
+| bounds             | `<rect>`           | 50                        | always      |
+| snap               | `<snap>`           | none                      | non-default |
+| color-state        | `<color-state>`    | srgb                      | non-default |
+| child              | `<node>`           | color { }                 | always      |
+| repeat             | `<repeat>`         | pad                       | non-default |
+| order              | `<number>{1,2}`    | 3                         | always      |
+| kernel             | `<number>+`        | (all zeros)               | always      |
+| anchor             | `<uint>{2}`        | ⌊order[0]/2⌋ ⌊order[1]/2⌋ | always      |
+| kernel-unit-length | `<number>{1,2}`    | 0                         | always      |
+| divisor            | `<number>`         | 1                         | non-default |
+| bias               | `<number>`         | 0                         | non-default |
+| preserve-alpha     | `<boolean>`        | false                     | non-default |
+
+Creates a new convolution node, with an effect as described in the CSS
+[filter effects spec](https://www.w3.org/TR/filter-effects-1/#feConvolveMatrixElement).
+
 ### copy
 
 | property | syntax           | default                | printed     |

@@ -135,6 +135,7 @@ replay_partial_node (const PartialNode *replay)
         case GSK_DISPLACEMENT_NODE:
         case GSK_ARITHMETIC_NODE:
         case GSK_TURBULENCE_NODE:
+        case GSK_CONVOLUTION_NODE:
           /* These all don't record anything, so we never
            * encounter them */
         case GSK_NOT_A_RENDER_NODE:
@@ -220,6 +221,7 @@ replace_copy_paste_node_record (GskRenderReplay *replay,
     case GSK_COMPOSITE_NODE:
     case GSK_DISPLACEMENT_NODE:
     case GSK_ARITHMETIC_NODE:
+    case GSK_CONVOLUTION_NODE:
       /* record a new background for each child */
       {
         const PartialNode *saved = recording->nodes;

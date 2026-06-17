@@ -30,6 +30,7 @@
 #include "gdk/gdkcolorstateprivate.h"
 
 #include "gsk/gskarithmeticnodeprivate.h"
+#include "gsk/gskconvolutionnodeprivate.h"
 #include "gsk/gskbordernodeprivate.h"
 #include "gsk/gskclipnodeprivate.h"
 #include "gsk/gskcolormatrixnodeprivate.h"
@@ -206,6 +207,17 @@ G_GNUC_END_IGNORE_DEPRECATIONS
       GdkColorState *color_state;
       float factors[4];
     } arithmetic;
+    struct {
+      graphene_rect_t bounds;
+      GskRectSnap snap;
+      GskRepeat repeat;
+      GdkColorState *color_state;
+      GskConvolution *convolution;
+      graphene_size_t kernel_unit_length;
+      float divisor;
+      float bias;
+      gboolean preserve_alpha;
+    } convolution;
   } data;
 };
 
@@ -2285,6 +2297,88 @@ gtk_snapshot_push_arithmetic (GtkSnapshot           *snapshot,
                            state->transform,
                            gtk_snapshot_collect_arithmetic_first,
                            NULL);
+}
+
+static GskRenderNode *
+gtk_snapshot_collect_convolution (GtkSnapshot       *snapshot,
+                                  GtkSnapshotState  *state,
+                                  GskRenderNode    **nodes,
+                                  guint              n_nodes)
+{
+  GskRenderNode *child_node, *node;
+
+  child_node = gtk_snapshot_collect_default (snapshot, state, nodes, n_nodes);
+
+  if (child_node == NULL)
+    return NULL;
+
+  node = gsk_convolution_node_new (&state->data.convolution.bounds,
+                                   state->data.convolution.snap,
+                                   child_node,
+                                   state->data.convolution.repeat,
+                                   state->data.convolution.color_state,
+                                   state->data.convolution.convolution,
+                                   &state->data.convolution.kernel_unit_length,
+                                   state->data.convolution.divisor,
+                                   state->data.convolution.bias,
+                                   state->data.convolution.preserve_alpha);
+
+  gsk_render_node_unref (child_node);
+
+  return node;
+}
+
+static void
+gtk_snapshot_clear_convolution (GtkSnapshotState *state)
+{
+  g_clear_pointer (&state->data.convolution.color_state, gdk_color_state_unref);
+  g_clear_pointer (&state->data.convolution.convolution, gsk_convolution_free);
+}
+
+/*<private>
+ * gtk_snapshot_push_convolution:
+ * @snapshot: a `GtkSnapshot`
+ * @bounds: the bounds of the convolution region
+ * @repeat: how to handle edge pixels
+ * @color_state: the color state to operate in
+ * @convolution: the convolution to apply
+ * @kernel_unit_length: the kernel unit length
+ * @divisor: divisor to apply to the result of the convolution
+ * @bias: bias to add after dividing
+ * @preserve_alpha: whether to preserve alpha
+ *
+ * Pushes a convolution matrix operation onto the snapshot.
+ */
+void
+gtk_snapshot_push_convolution (GtkSnapshot            *snapshot,
+                               const graphene_rect_t  *bounds,
+                               GskRepeat               repeat,
+                               GdkColorState          *color_state,
+                               const GskConvolution   *convolution,
+                               const graphene_size_t  *kernel_unit_length,
+                               float                   divisor,
+                               float                   bias,
+                               gboolean                preserve_alpha)
+{
+  const GtkSnapshotState *current_state = gtk_snapshot_get_current_state (snapshot);
+  GtkSnapshotState *state;
+  float dx, dy, scale_x, scale_y;
+
+  gtk_snapshot_ensure_affine (snapshot, &scale_x, &scale_y, &dx, &dy);
+
+  state = gtk_snapshot_push_state (snapshot,
+                                   current_state->transform,
+                                   gtk_snapshot_collect_convolution,
+                                   gtk_snapshot_clear_convolution);
+  gtk_graphene_rect_scale_affine (bounds, scale_x, scale_y, dx, dy, &state->data.convolution.bounds);
+  state->data.convolution.snap = state->props.snap;
+  state->data.convolution.repeat = repeat;
+  state->data.convolution.color_state = gdk_color_state_ref (color_state);
+  state->data.convolution.convolution = gsk_convolution_copy (convolution);
+  state->data.convolution.kernel_unit_length = *kernel_unit_length;
+  state->data.convolution.divisor = divisor;
+  state->data.convolution.bias = bias;
+  state->data.convolution.preserve_alpha = preserve_alpha;
 }
 
 static GskRenderNode *
